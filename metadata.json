@@ -3,7 +3,7 @@
   "checkpoint_id": "01M9Y0030ZSETPM759K4NGVNKW",
   "strategy": "manual-commit",
   "branch": "nearby-roster",
-  "checkpoints_count": 2,
+  "checkpoints_count": 4,
   "files_touched": [
     "web/app.js",
     "web/index.html",
@@ -24,14 +24,21 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": "/1/prompt.txt"
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 48,
-    "cache_creation_tokens": 152256,
-    "cache_read_tokens": 2049080,
-    "output_tokens": 13223,
-    "api_call_count": 24
+    "input_tokens": 76,
+    "cache_creation_tokens": 226227,
+    "cache_read_tokens": 3217820,
+    "output_tokens": 20269,
+    "api_call_count": 38
   },
   "redaction": {
     "replacements": 0,
