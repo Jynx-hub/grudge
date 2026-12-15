@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 STORE = REPO / ".cognee_test_aldous"
-CHECKPOINT_ID = "01M9XM27TYCTW1GG7N7MKY78JA"
+CHECKPOINT_ID = "01M9XRD20RT84STP6ZDRRKS62H"
 QUESTION = "How was this town built? Why does each villager only know what they saw?"
 
 PROCESS_A = """
@@ -65,6 +65,7 @@ def test_aldous(reuse: bool = False) -> None:
     assert "per character" in answer and "memory" in answer, (
         "Aldous must explain per-character memory"
     )
+    assert "seal" in answer, "Aldous must name the decision: sealed per-character memory"
     assert b["sources"], "Aldous must name his sources"
 
 
