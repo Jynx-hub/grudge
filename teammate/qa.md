@@ -7,7 +7,12 @@
 
 ## Bugs, most severe first
 
-### 1. "Drink amnesia potion" button probably forgets nothing (code)
+> **Update (main at 8d50fca):** main has moved on since this pass, adding a Dev Console, shop wares, faster reactions and the potion fix (about 4,300 lines).
+> - **Bug 1 is fixed** in `b4649ce`. The button is now **Give amnesia potion**, and it goes to the selected character, who forgets. Confirmed by reading the code only.
+> - **Bugs 2 and 3:** the code behind them is unchanged on `8d50fca`, so they still apply.
+> - **The new features haven't been QA'd.**
+
+### 1. ~~"Drink amnesia potion" button probably forgets nothing~~ FIXED in b4649ce (code)
 - Steps: insult Mara, wait for `stored`, press **Drink amnesia potion**, then talk to Mara or Bram.
 - Why: the button sends "I buy the amnesia potion from Wenna and drink it." to Wenna. The player is the drinker, so `Intent.drinker` should come back empty (`server.py`, `Intent` and the `amnesia` branch of `_perform`), and then no character forgets.
 - Expected result: grudges and prices stay as they were.
