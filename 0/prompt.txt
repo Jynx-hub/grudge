@@ -1,0 +1,25 @@
+Work only in this worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-CodeFix, branch CodeFix, from main). Never read or print ../.env, and never put secrets in output or commits. Don't touch ../.venv packages, port 8000, ../grudge-live or the live store. Don't edit requirements.txt, .snyk or SECURITY.md; a parallel DepFix session owns those. Finish by 3:45 PM PT.
+
+Goal: `snyk code test` reports 0 issues. Snyk Code is enabled, and the snyk CLI is at /opt/homebrew/bin, already authenticated. Current findings, all LOW Path Traversal:
+- grudge/purse.py:16 and :37: an env var flows into pathlib.Path / replace
+- grudge/tuning.py:24 and :126: an env var flows into pathlib.Path / replace
+- scripts/serve_seed.py:77 (copytree) and :81 (rmtree): a CLI arg flows in
+
+Fix these properly, and keep the existing behaviour and env var names (GRUDGE_STORE etc. are used by the LaunchAgent and the tests):
+- Resolve each path with Path(...).resolve().
+- Require it to sit under an allowed base directory: the project directory, the parent hackathon folder ~/hackathons/agentic-ai-hackathon-2.0, or the system temp dir for tests. Raise a clear error otherwise.
+- Use a small shared helper, e.g. grudge/safe_paths.py.
+- In serve_seed.py, refuse to rmtree or copytree anything outside the allowed base, and never the base itself or the home directory.
+
+Check the actual paths the always-on service uses (scripts/serve.sh, the plist template) and the tests use, so they still pass the check.
+
+Verify with these, which make no LLM calls:
+- `../.venv/bin/python -m py_compile` on the changed files
+- the offline/fast tests that cover purse, tuning and the serve seed
+- `snyk code test` showing 0 issues
+
+If Snyk still flags a sanitized path because its taint analysis doesn't recognise the helper, restructure the code so it does (e.g. inline the check, or compare is_relative_to before use). Only as a last resort, add a `# file deepcode ignore PT: <reason>` comment with a real reason.
+
+Commit, then merge into main: `git -C ../grudge-merge pull --ff-only origin main && git -C ../grudge-merge merge --no-edit CodeFix && git -C ../grudge-merge push origin main`. If the push is rejected, pull and retry once. Don't run serve-refresh.
+
+Then run `touch ../.done-codefix` and print a short summary: what changed, the test results, and the before/after snyk code count.
