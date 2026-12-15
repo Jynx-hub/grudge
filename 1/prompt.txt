@@ -1,0 +1,5 @@
+can you create favicons for the live game and the dev console to tell between the 2 easily
+
+---
+
+commit and push this so I can see it on the dev servers
