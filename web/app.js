@@ -590,9 +590,18 @@
       ...(turn.sale ? [renderReceipt(turn.sale, who)] : []), // DOM append would print a null
       el("div", { class: "resp-foot" }, renderPrice(decision, who), renderMemories(turn, who))
     );
+    const amends = turn.eventId != null && S.events.find((ev) => same(ev.id, turn.eventId) && ev.improved);
+    if (amends) root.append(el("p", { class: "resp-improved", role: "status", text: improvedNote(amends) }));
   }
 
   // ---------- memory log ----------
+
+  // The backend sets `improved` on an apology or favor once cognee.improve() has
+  // run for that character. The note says only that: a favor can come before any
+  // grudge exists, so it does not claim that one was softened.
+  function improvedNote(ev) {
+    return `Cognee improve ran on ${ev.improved}'s memory of you`;
+  }
 
   function renderLog() {
     const list = $("log");
@@ -617,7 +626,8 @@
             el("span", { class: `badge badge-${status}`, text: raw }),
             isRecalled ? el("span", { class: "badge badge-recalled", text: "recalled" }) : null
           ),
-          el("p", { class: "log-text", text: String(ev.text || "") })
+          el("p", { class: "log-text", text: String(ev.text || "") }),
+          ev.improved ? el("p", { class: "log-improved", text: improvedNote(ev) }) : null
         )
       );
     }
@@ -931,7 +941,7 @@
       S.awaitingEventId = null;
     }
 
-    const nextEventSig = JSON.stringify(S.events.map((ev) => [ev.id, ev.status]));
+    const nextEventSig = JSON.stringify(S.events.map((ev) => [ev.id, ev.status, ev.improved]));
     const eventsChanged = nextEventSig !== eventSig;
     eventSig = nextEventSig;
 
@@ -1026,6 +1036,7 @@
       S.turn = { ...S.turn, status: "done", decision };
       if (town3d && decision.line) town3d.say(character, String(decision.line)); // their own words, over their head
       if (result.event_id != null) {
+        S.turn.eventId = result.event_id; // lets the reply show when its amends were improved
         S.freshEventId = result.event_id;
         S.awaitingEventId = result.event_id;
       }

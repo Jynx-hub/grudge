@@ -76,7 +76,7 @@ POST /api/buy    {character, item}
               -> {decision, sale: {item, base_price, price, sold, reason: "sold"|"short"|"refused"},
                   player: {coins, satchel: [{item, count}]}}
 GET  /api/state -> {characters: [{name, role, emoji, wares, townsfolk, price_multiplier, mood, line, refuse}],
-                    events: [{id, text, status}], player: {coins, satchel: [{item, count}]},
+                    events: [{id, text, status, improved?}], player: {coins, satchel: [{item, count}]},
                     wanted: {stars, holders: [name]}}
 GET  /api/graph -> {nodes: [{id, label, type}], edges: [{source, target, label}],
                     highlight: [node ids]}
@@ -90,7 +90,8 @@ Notes for whoever implements the backend:
 - **The cast comes from `/api/state`.** The UI renders the characters it is given, in that order. Nothing about who exists or who is related is in the frontend.
 - **The wanted level is counted by the server.** `wanted.stars` (0–5) is one star per character in `holders`: those whose own latest decision, a runtime Cognee recall, is `wary`, `hostile` or `banned`. There is no crime counter, so the stars climb only as far as the gossip has spread, and they come back after a restart once the cast is asked again. `line` and `refuse` are that character's latest decision (`null` before anyone asks).
 - **The watch.** When the character whose lore `role` says "guard" is `hostile` or `banned`, they walk up to the player and say their `line`; if `refuse` is true the player is sent back to the south gate. Once per new line.
-- `mood` is one of `calm`, `wary`, `hostile`, `banned`. Event `status` is one of `pending`, `cognifying`, `stored`. Other values are shown as plain text.
+- `mood` is one of `calm`, `wary`, `hostile`, `banned`. Event `status` is one of `pending`, `cognifying`, `stored`, or `failed` when the write did not reach Cognee (a failed apology or favor never gets `improved`). Other values are shown as plain text.
+- `improved` is on an apology or favor event once `cognee.improve()` has run for it, and names the character it ran for. The UI then shows "Cognee improve ran on <name>'s memory of you" on the reply and in the memory log. It does not say a grudge was softened: a favor can be the first thing the player does, when there is no grudge yet. Events without it show no note.
 - `highlight` is the path the last reaction recalled, **in order**, ending at the character who reacted, for example `[<event id>, <Mara's node id>, <Bram's node id>]`. In the 2D graph every edge whose two ends are both in the list glows, and a spark walks the list in order. An event id in `highlight` also marks that entry as "recalled" in the memory log.
 - **The 3D gossip arcs come from the same `highlight`.** The characters in it, in order, are the hops: `[event, Mara, Bram]` draws one arc, Mara to Bram. A `highlight` that does not end at the character who just reacted is treated as stale and ignored. Without at least two characters in it there is no arc, only the spiral for "used its own memories" (when `memories_used` is not empty).
 - **The label on an arc is read from `edges`, never from the frontend.** A direct edge between the two characters gives its `label` (`cousin_of` is shown as `cousin of`). With no direct edge, the UI looks for the shortest route of up to 3 edges through nodes that are neither characters nor events, such as a shared Family node, and shows the edge labels and that node's label (`member of · Thornwood family`). If the graph holds no tie, the arc has no relationship label.
