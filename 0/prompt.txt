@@ -1,0 +1,14 @@
+Work in this repo worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-always-on, branch always-on). Do NOT touch ../grudge, ../grudge-merge, ../grudge-mcp or ../grudge-IndieDev. Do not push. Do not merge.
+
+Goal: make Grudge an always-on local server on this Mac.
+
+1. Add a LaunchAgent plist template (label dev.grudge.server) that runs uvicorn server:app on 127.0.0.1 port 8000, with KeepAlive and RunAtLoad. Use absolute paths to the shared venv python (~/hackathons/agentic-ai-hackathon-2.0/.venv/bin/python). WorkingDirectory is a stable live checkout, e.g. ~/hackathons/agentic-ai-hackathon-2.0/grudge-live (a separate git worktree or clone of this repo checked out at main; create it if missing). The app already loads ../.env itself; do not put any keys or secrets in the plist, scripts, logs or commits, and never print .env. Give the server its own store dir (set GRUDGE_STORE to a directory that is not a test store; if the live checkout starts empty, seed it from ../grudge-merge/.cognee_store by copying, only if nothing has that store open). Set GRUDGE_WARM=0 in the plist environment so restarts do not make billed warm-up calls. Logs go to ~/Library/Logs/grudge/.
+2. Makefile targets: serve-install (render the plist into ~/Library/LaunchAgents/dev.grudge.server.plist and load it with launchctl), serve-uninstall (unload and remove it), serve-status, serve-logs.
+3. A script (e.g. scripts/serve_refresh.sh) that refreshes the live checkout from main (git fetch is not needed; use the local main ref) and restarts the service with launchctl kickstart -k gui/$(id -u)/dev.grudge.server. It must refuse to overwrite uncommitted changes in the live checkout.
+4. A README section explaining install, status, logs, refresh and uninstall.
+5. A small check (script or make target) that the service is loaded and http://localhost:8000/api/state responds.
+6. Actually install it so http://localhost:8000 stays up. First stop any stale uvicorn listening on port 8000 (check with lsof; only stop a uvicorn serving this app). Then install, verify /api/state responds with the characters, and verify it survives launchctl kickstart -k gui/$(id -u)/dev.grudge.server (it comes back and /api/state responds again). Leave it running.
+7. Make sure stores, logs and the live checkout are not committed. Commit on always-on with the message: Run Grudge as an always-on local server via a LaunchAgent
+8. As your very last step, after committing, run: touch ../.done-always-on
+
+Print git log --oneline -2, git status --short, and the serve-status output at the end.
