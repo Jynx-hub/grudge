@@ -1,0 +1,9 @@
+is the dev console connected to our live always on server for it
+
+---
+
+to connect it does it have to be on main
+
+---
+
+can you merge it to main and make it not use mockup data instead the real data
