@@ -41,6 +41,7 @@ const OPEN_ROOF = 5.6; // closer than this to a shop and its roof fades, to show
 const FOLLOW = { distance: 12.5, lift: 0.42 }; // where the camera rides behind the player
 const CHAT_MS = 5200;
 const SAY_MS = 9000;
+const CONFRONT_MS = 4200; // how long the guard has her say before the player is marched off
 
 const key = (name) => String(name == null ? "" : name).toLowerCase();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -1250,7 +1251,12 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
   function arrive(shop, now) {
     const p = shop.person;
-    if (p.state === "going") {
+    if (p.state === "confronting") {
+      // Face to face with the player: say what their own decision said, then (maybe) march them off.
+      p.state = "arresting";
+      p.until = now + CONFRONT_MS;
+      speak(shop, shop.name, p.confront.line, CONFRONT_MS);
+    } else if (p.state === "going") {
       const host = p.visit.host;
       p.state = "chatting";
       p.until = now + CHAT_MS;
@@ -1261,6 +1267,15 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       p.state = "home";
       p.visit = null;
     }
+  }
+
+  // The player is marched back to where they first came in, on the road from the south gate.
+  function runOutOfTown() {
+    player.auto = null;
+    chosen = null;
+    setNear(null);
+    player.pos.set(0, 0, plaza + 6);
+    startFollow(900);
   }
 
   function goHome(shop) {
@@ -1351,7 +1366,14 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
     for (const shop of shopList) {
       const p = shop.person;
-      const busy = shop === near || key(shop.name) === thinking; // the player is talking to them: stay put
+      // The player is talking to them: stay put. Someone coming for the player keeps coming.
+      const busy = (shop === near || key(shop.name) === thinking) && p.state !== "confronting";
+      if (p.state === "confronting" && p.path.length === 1) {
+        // Head for wherever the player is now, stopping an arm's length short.
+        const gap = Math.hypot(me.x - p.pos.x, me.z - p.pos.z) || 1;
+        const stop = Math.max(0, gap - 1.4) / gap;
+        p.path[0].set(p.pos.x + (me.x - p.pos.x) * stop, 0, p.pos.z + (me.z - p.pos.z) * stop);
+      }
       let speed = 0;
       if (p.path.length && !busy) {
         const to = p.path[0];
@@ -1371,11 +1393,15 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
         }
       } else if (p.state === "chatting" && now > p.until) {
         goHome(shop);
+      } else if (p.state === "arresting" && now > p.until) {
+        if (p.confront.sendBack) runOutOfTown();
+        p.confront = null;
+        goHome(shop);
       }
 
       if (!speed) {
         const other = p.state === "chatting" ? p.visit.host : p.guest;
-        if (shop === near || (!other && p.state === "home" && p.away < 6)) {
+        if (p.state === "arresting" || shop === near || (!other && p.state === "home" && p.away < 6)) {
           // Turn to the player; someone who has banned them turns their back instead.
           p.face = Math.atan2(me.x - p.pos.x, me.z - p.pos.z) + (shop.mood === "banned" ? Math.PI : 0);
         } else if (other) {
@@ -1968,6 +1994,30 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
         if (name && text) speak(shop, shop.name, text, SAY_MS);
         else if (!shop.person.pondering) shop.person.sayUntil = 0; // the "…" of a villager still thinking stays
       }
+    },
+
+    // `name` walks up to the player and says `line`, the one their own decision returned. With
+    // sendBack (their decision refused the player) the player is then sent back to the south gate.
+    confront(name, line, sendBack) {
+      const shop = shops.get(key(name));
+      if (!shop || !line || reducedMotion) return false;
+      const p = shop.person;
+      if (p.state === "confronting" || p.state === "arresting") {
+        // A newer decision while they are already on it: it is what they say, and what happens next.
+        p.confront = { line, sendBack: !!sendBack };
+        if (p.state === "arresting") {
+          p.until = performance.now() + CONFRONT_MS;
+          speak(shop, shop.name, line, CONFRONT_MS);
+        }
+        return true;
+      }
+      if (p.visit && p.visit.host.person.guest === shop) p.visit.host.person.guest = null;
+      p.visit = null;
+      p.state = "confronting";
+      p.confront = { line, sendBack: !!sendBack };
+      p.path = [shop.door.clone(), player.pos.clone()];
+      if (shop.inside && p.pos.distanceTo(shop.inside) < 0.5) p.path.unshift(shop.inside.clone());
+      return true;
     },
 
     // True while the player is steering with the keys.
