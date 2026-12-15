@@ -83,5 +83,10 @@ def in_scope(character: str) -> str:
     return run(IN_SCOPE, character)["text"].lower()
 
 
+def mentions_of_player(character: str) -> list[str]:
+    """The lines in a character's part of the graph that mention the player."""
+    return [line for line in in_scope(character).splitlines() if "player" in line]
+
+
 def reuse_flag() -> bool:
     return "--reuse" in sys.argv[1:]

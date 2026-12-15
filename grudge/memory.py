@@ -162,17 +162,26 @@ async def _cognify() -> None:
 
 
 async def _seal() -> None:
-    """Strip the description from every entity that differently scoped records mention.
+    """Keep what a record said inside the node sets the record was added with.
 
-    Cognee keeps one description per entity, readable by every node set the
-    entity is in, and each cognify overwrites it with what the newest record
-    said. Left alone, the node for a character the whole town knows would tell
-    everyone what only a few were told, and go on saying it after a forget.
-    What a record said stays where it is scoped: in its own chunk and edges.
+    Cognee scopes a recall by node: a character sees every node in their node
+    sets and every edge between two such nodes. Two things escape that scope,
+    and both would also outlive a forget, so they are removed after each build:
+
+    - Descriptions. An entity has one, readable by every node set it is in, and
+      each cognify overwrites it with what the newest record said. An entity
+      mentioned by records with different audiences keeps only its name.
+    - Edges. "Mara told Bram" joins two characters the whole town knows, so
+      the whole town could read it. An edge that someone outside its record's
+      audience can see is deleted, unless the lore itself states it.
+
+    What the record said stays in its own chunk and in the edges to the nodes
+    only its audience has, which is what a scoped recall reads.
     """
     town = await _town()
     if town is None:
         return
+    rows = await cognee.datasets.list_data(town.id)
     async with set_database_global_context_variables(town.id, town.owner_id):
         engine = await get_graph_engine()
         nodes, edges = await engine.get_graph_data()
@@ -181,6 +190,7 @@ async def _seal() -> None:
         for source, target, label, _ in edges:
             if label == "belongs_to_set":
                 sets.setdefault(source, set()).add(properties.get(target, {}).get("name"))
+
         audiences: dict = {}  # entity -> the node-set groups of the chunks that mention it
         for source, target, label, _ in edges:
             if label != "contains":
@@ -193,6 +203,20 @@ async def _seal() -> None:
             name = node.get("name")
             if node.get("type") == "Entity" and len(groups) > 1 and node.get("description") != name:
                 await engine.update_node(str(entity), {"description": name})
+
+        owners: dict = {}  # edge -> the node sets of each record that wrote it
+        for row in rows:
+            for edge in await engine.find_edge_source_refs_by_data(str(town.id), str(row.id)):
+                owners.setdefault(edge, []).append(set(_sets(row)))
+        exposed = []
+        for edge, written_for in owners.items():
+            if any(LORE_SET in audience for audience in written_for):
+                continue  # common knowledge
+            both_ends = sets.get(edge.source_id, set()) & sets.get(edge.target_id, set())
+            viewers = {name for name in both_ends if name == LORE_SET or name.startswith("knows_")}
+            if not all(viewers <= audience for audience in written_for):
+                exposed.append(edge)
+        await engine.delete_edge_triples(exposed)
 
 
 async def _load_town() -> int:
@@ -419,7 +443,11 @@ async def _amend(
                 review_conflicts=False,
                 build_global_context_index=False,
             )
-            await _seal()  # improve cognifies the session, which rewrites descriptions too
+            # improve also stores the session's Q&A as a document of its own. It
+            # quotes the grudge outside every character's node set, so it is
+            # forgotten again at once; the lowered weights are what stays.
+            await _forget_session_documents()
+            await _seal()
             return told
         finally:
             await _drop_session(session)
@@ -466,9 +494,20 @@ async def _town():
     return next((dataset for dataset in datasets if dataset.name == DATASET), None)
 
 
+async def _is_loaded() -> bool:
+    town = await _town()
+    if town is None:
+        return False
+    # Cognee's own record of the last cognify. A load that was cut short leaves
+    # the dataset in place but not COMPLETED, and load_town() can pick it up:
+    # add skips what is already stored and cognify builds what is missing.
+    status = (await cognee.datasets.get_status([town.id])).get(str(town.id))
+    return getattr(status, "value", status) == "DATASET_PROCESSING_COMPLETED"
+
+
 def is_loaded() -> bool:
-    """True once the town's sources are in this store."""
-    return run(_town()) is not None
+    """True once the town's sources are in this store and its graph is built."""
+    return run(_is_loaded())
 
 
 async def _live_records() -> list[dict]:
@@ -549,6 +588,15 @@ async def _stored_text(row) -> str:
         return file.read()
 
 
+async def _forget_session_documents() -> None:
+    """Forget what improve() persisted from feedback sessions. The caller holds the write lock."""
+    town = await _town()
+    for row in await cognee.datasets.list_data(town.id):
+        sets = _sets(row)
+        if LIVE_SET not in sets and not _is_town_record(sets):
+            await cognee.forget(data_id=row.id, dataset_id=town.id)
+
+
 async def _forget(character: str | None, on_status: Status | None) -> int:
     """Forget what the player did: for one character, or for the whole town (None)."""
     async with _write_lock:
@@ -560,8 +608,9 @@ async def _forget(character: str | None, on_status: Status | None) -> int:
         live = [
             (row, sets) for row, sets in rows if LIVE_SET in sets and (mine is None or mine in sets)
         ]
-        # What improve() persisted from feedback sessions. It goes too, and first:
-        # it shares the player's graph nodes, and a shared node outlives a forget.
+        # Anything improve() persisted from a feedback session and an interrupted
+        # apology left behind. It goes first: it shares the player's graph nodes,
+        # and a shared node outlives a forget.
         derived = [
             row for row, sets in rows if LIVE_SET not in sets and not _is_town_record(sets)
         ]

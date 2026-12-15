@@ -70,16 +70,19 @@
 - `server.py`: the four `/api` endpoints, serving `web/` at `/` when the folder exists. `make run`.
 - Tests: isolation, Cognee-off, improve, forget, server (HTTP end to end). `make test` runs all six in order. Isolation, forget and reset are also checked on the graph itself with `memory.in_scope(character)`, no LLM.
 **Files touched:** `grudge/memory.py`, `grudge/sdk.py`, `grudge/town.py`, `grudge/__init__.py`, `server.py`, `tests/*`, `data/town_lore.md` (map symbols), `scripts/list_characters.py`, `Makefile`, `requirements.txt`, `README.md`
-**Verified by:** `../.venv/bin/python tests/run_all.py` from a fresh store (results in the session summary / commit messages).
+**Verified by:** `../.venv/bin/python tests/run_all.py` from a fresh store, 6/6 passed (about 6 min): Bram 2.0 after a restart citing Mara; Hilda 1.0 with nothing about the player in her part of the graph, Oswin 2.0; Bram 1.0 with recall off and 2.0 with it on; Mara 2.0 -> 1.0 after an apology with 21 graph elements down-weighted; Bram 1.0 with no memories after the potion while Oswin still remembers; the API loop over HTTP including a server restart.
 **Decisions:**
 - Every recall runs in its own throwaway Cognee session. With the session cache on (Cognee's default), a recall without a session id shares one default session per dataset and gets its earlier Q&A as "Previous conversation". That leaked one character's answers to another and brought a forgotten grudge back.
-- After every cognify, `memory._seal()` strips the description from any entity that differently scoped records mention. Cognee keeps one description per entity and overwrites it on each cognify, so the lore's "Mara" node told the whole town about the insult, and still did after a forget.
+- After every cognify and every improve, `memory._seal()` keeps a record's content inside its node sets. Cognee scopes by node, which let two things out: (1) an entity has one description, overwritten on each cognify, so the lore's "Mara" node told the whole town about the insult and still did after a forget: an entity mentioned by records with different audiences now keeps only its name; (2) an edge like "Mara told Bram" joins two nodes everyone has, so everyone could read it: an edge visible to anyone outside its record's audience is deleted, using Cognee's per-edge ownership (`find_edge_source_refs_by_data`). Lore-owned edges (cousins, rivals) are never touched.
+- `improve()` persists the feedback session's Q&A as a document outside every character's scope. It is forgotten again right after improve; the lowered feedback weights stay.
 - `AUTO_FEEDBACK=false` and `IMPROVE_STAGES_DISABLED=distill_sessions` are set in `memory.py` (one fewer LLM call per recall; no lessons written outside the characters' node sets).
 - Runtime records carry the marker node set `live_events`. Amnesia and reset only ever forget those; lore and past events stay.
 - A record is one stored item shared by its knowers, so amnesia = forget the item, then re-add it for the others and cognify. For a few seconds the others do not have it.
 - Amnesia forgets everything the drinker knows about the player, not "one grudge" picked out of several.
 - `/api/reset` makes the town forget the player (seconds). It does not wipe and reload the store (65 s).
 - `/api/state` prices are the latest decision per character. The server asks every character once at startup (`GRUDGE_WARM=0` skips it) and re-asks the witness and whoever was told when an event is stored. Before a character has been asked: 1.0 and mood `unknown`.
+- The decision prompt now lets PLAYER ACTION count as something the character is witnessing. Before, an insulted character with an empty memory answered like a stranger ("What can I get for you?") until the event was stored. An ordinary request with an empty memory is still a stranger at 1.0, which is what the Cognee-off test checks.
+- `memory.is_loaded()` means Cognee reports the last cognify COMPLETED, not just that the dataset exists, so a load that was cut short is picked up again on the next server start (`load_town()` on a complete store adds nothing: 6 rows before and after, 7 s).
 - Free-text actions are sorted into insult / buy / apologize / favor / amnesia / other by one small LLM call. Only the exact forms `keyword` and `keyword: words` skip it.
 - Cast name, role and emoji come from `data/town_lore.md` (`grudge/town.py`); the emoji are a new "Town map symbols" section there.
 - `highlight` is the gossip path read from Cognee's stored records: whoever told the deciding character (if the decision cites them), then that character.
@@ -88,7 +91,8 @@
 - An apology takes about 45 s in the background (recall, record, cognify, improve); an insult about 20 s.
 - The UI's potion button sends "I buy the amnesia potion from Wenna and drink it." to Wenna. The player is the drinker there, so no character forgets anything. To make a character forget, send `{character: <who drinks>, action: "amnesia"}` or name the drinker in the text.
 - Deleting records resets the feedback weights on what is re-added.
-- Scoping is still per entity for edges: an edge between two nodes a character can see is visible to them, whoever wrote it. Someone who knows any one player event can see edges between the player and lore characters from other events.
+- The seal is conservative: gossip edges between two well-known characters ("Mara told Bram", "Hilda banned Corvin") are removed from the graph, so `/api/graph` does not show them. Who told whom is still in each record's chunk (what recall reads) and in `memory.live_records()` (what `highlight` uses).
+- The phase 1 note "scoping is per entity" is what the seal closes. The check is `memory.in_scope(character)`: all the text a character's recalls can reach.
 - `forget` needs the data rows: stores made before this phase have no `live_events` tag, so their runtime records are never forgotten.
 **Open / blocked:**
 - The demo store `.cognee_store/` has not been loaded yet (`make load`, billed, ~65 s). `make run` loads it on first start.
