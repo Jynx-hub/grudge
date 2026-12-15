@@ -19,6 +19,20 @@ Hackathon: Agentic AI Hackathon 2.0 SF, Track 7 (Open Innovation). **Submission 
 4. Built with Entire: commit often so checkpoints link to commits.
 5. Memory is load-bearing: with Cognee off, the shopkeepers have nothing to go on.
 
+## Judging rubric
+Full scorecard, bonus list and submission checklist: `judge.md`. Official statement: `docs/official-problem-statement.pdf`.
+
+| Criterion | Weight | What judges look for |
+|---|---|---|
+| Depth of Cognee integration | 25% | Load-bearing graph memory, recalled at runtime, persistent across sessions |
+| Technical execution | 25% | Working demo, clean architecture, sensible error handling |
+| Real-world impact | 20% | A real bottleneck, a clear user, measurable time saved |
+| Use of Entire | 15% | A decision story from a real checkpoint (tried, learned, changed); extra for giving it to the app or using a Trail |
+| Demo and storytelling | 10% | Clear before-and-after, visible memory, tight live demo |
+| Security | 5% | No vulnerabilities (Snyk) |
+
+Memory that feels bolted on is scored down. Rule 4 also needs `entire enable` run before the first coding-agent change, and one decision checkpoint whose ID goes in the submission.
+
 ## Architecture
 - Python 3.12, Cognee 1.6.x. The venv is `../.venv` and the env file is `../.env` (LLM_PROVIDER=openai). Never print or commit keys.
 - Backend: a small FastAPI app.
