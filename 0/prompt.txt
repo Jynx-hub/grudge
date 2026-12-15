@@ -1,0 +1,34 @@
+# Task: add the "Cognee MCP server" bonus to Grudge (branch mcp)
+
+You are working in the git worktree `~/hackathons/agentic-ai-hackathon-2.0/grudge-mcp` on branch `mcp`.
+Goal: let any MCP client (for example Claude Code or Claude Desktop) query and add to the town's Cognee memory.
+Time box: finish by about 1:45 PM PT. Keep it small and working.
+
+## Hard rules
+- Never print, cat, echo or commit `.env` or any secret. Keys must never appear in code, prompts, `.mcp.json`, logs or commits (checkpoint transcripts get pushed).
+- Keep the repo free of names that must never appear in submitted material; the forbidden-name check is the git grep in step 7.
+- No hard-coded character names, relationships or prices. Every answer must come from a real Cognee call at runtime.
+- Do not touch the other worktrees (`../grudge`, `../grudge-merge`, `../grudge-core`, and the others). Work only in this worktree.
+- Do not merge into main, and do not push. Commit locally on `mcp`.
+- Do not change `grudge/memory.py`, `grudge/sdk.py` or `grudge/historian.py` unless strictly required; if you must, keep the change additive and backward compatible (main is being merged elsewhere, so avoid conflicts).
+
+## Steps
+1. Read `CLAUDE.md`, `.claude/handoffs/grudge-build.md`, `grudge/memory.py`, `grudge/sdk.py`, `grudge/historian.py` and the existing tests in `tests/` (they show the test harness and `GRUDGE_STORE`).
+2. Research the official Cognee MCP server: the pip package `cognee-mcp` (latest 0.5.13 pins `cognee==1.6.13`, which matches this venv, but pulls torch, docling, neo4j, postgres extras and fastmcp/mcp). The venv is `../.venv` (Python 3.12, cognee 1.6.13). The `mcp` package is not installed yet.
+   Decide between:
+   (a) the official `cognee-mcp`, configured to use the same Cognee store and datasets as Grudge (`.cognee_store/`, datasets `hollowbrook` and `chronicle`), or
+   (b) a small `grudge/mcp_server.py` built with the official `mcp` Python SDK (FastMCP, `from mcp.server.fastmcp import FastMCP`) that calls Cognee through Grudge's own memory layer.
+   Prefer exposing Grudge's OWN memory with its per-character node-set scoping. The official server exposes generic Cognee tools and does not know about character scoping, gossip or Aldous, so (b) is probably the right call, but decide yourself and write one or two sentences explaining why in the README section.
+   Installing packages into the shared `../.venv` is allowed if needed (e.g. `../.venv/bin/pip install "mcp>=1.24,<2"`), but you must NOT downgrade or upgrade cognee; afterwards check `../.venv/bin/pip show cognee` still says 1.6.13 and that `../.venv/bin/python -c "import cognee, grudge"` works from this worktree. Record any added packages in a new or existing `requirements.txt` (or a `requirements-mcp.txt`).
+3. Implement the MCP server (stdio transport) with these tools, all backed by real Cognee calls through Grudge's memory layer:
+   - `recall_town(question: str, character: str | None = None)`: recall from the town memory; when `character` is given, scope to that character's node sets (town lore plus what that character witnessed or was told), e.g. via `memory.recall(character, question)`; otherwise recall across the town dataset.
+   - `remember_event(text: str, witnesses: list[str])`: record an event witnessed by the given characters via `grudge.remember(witness, event)` (gossip spreads in the background), then flush so it is persisted before returning; return who was told.
+   - `ask_aldous(question: str)`: ask the town historian about how the town was built, from the chronicle dataset (`grudge.ask_aldous`); handle the "chronicle not loaded" LookupError with a clear message.
+   - `town_graph()`: return the characters and relationships/nodes the graph actually holds (read from Cognee's graph engine, like `memory._characters` does), not a list written in code.
+   Important: stdio MCP uses stdout for the protocol, so route all logs and Cognee output to stderr. Watch the threading model in `memory.py` (`memory.run`, `submit`, the background loop); call it the way it expects, e.g. run sync calls in a worker thread if the server is async.
+4. Add `.mcp.json` at the repo root registering the server for Claude Code over stdio. Use a relative path to the venv python if possible (for example `../.venv/bin/python`) or document it. Do NOT put env secrets in `.mcp.json`; Grudge's memory layer already loads `../.env` itself. Make sure `.mcp.json` is not gitignored.
+5. Add `tests/test_mcp.py` that starts the server over stdio with the mcp client SDK (`mcp.client.stdio` + `ClientSession`), lists the tools (assert the four names are present), and calls `recall_town` on a loaded store. Reuse the existing harness pattern (`GRUDGE_STORE`, `PYTHONPATH`, `--reuse`). This worktree has no store yet: you may COPY (do not move or modify) the loaded test store `../grudge-merge/.cognee_test` into `./.cognee_test` here, or `../grudge-merge/.cognee_store` into `./.cognee_store`, then point `GRUDGE_STORE` at the copy. If neither is usable, run the town load yourself. Keep billed calls minimal. Print timing and the tool output.
+6. Add a short README section "Use Grudge's memory from any MCP client": how to install, the `.mcp.json` config, the four tools, and a one-line example of asking Claude Code what a character remembers.
+7. Do not add any names that must never appear in submitted material. Run the MCP test and make sure it passes.
+8. Commit in small commits with clear messages as you go (Entire links each commit to a checkpoint).
+9. VERY LAST STEP, after everything is committed and the working tree is clean: run `touch ../.done-mcp`.
