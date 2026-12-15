@@ -1,0 +1,1 @@
+Read CLAUDE.md. Create scripts/list_characters.py that loads data/town_lore.md and prints the list of Hollowbrook characters with their roles (simple parsing, no Cognee). Keep it small. Then stop.
