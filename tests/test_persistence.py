@@ -6,6 +6,9 @@ the graph (Mara's family tie) and survive the restart.
 
 Run:  ../.venv/bin/python tests/test_persistence.py [--reuse]
 --reuse keeps the already-loaded test store and skips the ~65 s town load.
+
+This test makes metered LLM calls and wipes the test store. Under pytest it is
+skipped unless GRUDGE_LIVE_TESTS=1, so a plain `pytest` never spends money.
 """
 
 import json
@@ -41,14 +44,27 @@ print("RESULT " + __import__("json").dumps({"pid": os.getpid(), **decision.model
 def _run(code: str, *args: str) -> dict:
     env = {**os.environ, "GRUDGE_STORE": str(STORE), "PYTHONPATH": str(REPO)}
     done = subprocess.run(
-        [sys.executable, "-c", code, *args], cwd=REPO, env=env, capture_output=True, text=True
+        [sys.executable, "-c", code, *args],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
     )
     results = [line for line in done.stdout.splitlines() if line.startswith("RESULT ")]
     assert done.returncode == 0 and results, f"process failed:\n{done.stderr[-3000:]}"
     return json.loads(results[-1].removeprefix("RESULT "))
 
 
-def test_persistence(reuse: bool = False) -> None:
+def test_persistence() -> None:
+    if os.environ.get("GRUDGE_LIVE_TESTS") != "1":
+        import pytest
+
+        pytest.skip("billed test: set GRUDGE_LIVE_TESTS=1 to run it")
+    check_persistence()
+
+
+def check_persistence(reuse: bool = False) -> None:
     a = _run(PROCESS_A, EVENT, "reuse" if reuse else "fresh")
     print(f"process A (pid {a['pid']}): Mara witnessed the insult and told {a['told']}")
 
@@ -61,5 +77,5 @@ def test_persistence(reuse: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    test_persistence(reuse="--reuse" in sys.argv[1:])
+    check_persistence(reuse="--reuse" in sys.argv[1:])
     print("PASS: the grudge survived a restart and reached Bram through the graph.")

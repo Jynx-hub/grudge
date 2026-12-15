@@ -49,6 +49,7 @@ def main() -> int:
         elif args.command == "reset":
             memory.reset()
             print(f"Wiped {memory.STORE}")
+        grudge.flush()  # nothing may still be writing when the process exits
     except Exception as error:  # show the failure, not a Cognee stack trace
         print(f"{args.command} failed: {type(error).__name__}: {error}", file=sys.stderr)
         return 1
