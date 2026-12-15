@@ -1071,6 +1071,14 @@ ask_aldous(question)                // the Town Historian, on how the town was b
     const conn = await Grudge.connect();
     S.mode = conn.mode;
     const badge = $("conn");
+    // The console shows real Cognee data only. Mock data is opt-in with ?mock=1;
+    // an unreachable server is reported, never swapped for fake responses.
+    if (conn.mode === "mock" && new URLSearchParams(window.location.search).get("mock") !== "1") {
+      badge.textContent = "Offline";
+      badge.className = "conn conn-error";
+      showError("Can't reach the Grudge server. Start it (make serve-install) and reload; add ?mock=1 for fake data.");
+      return;
+    }
     if (conn.mode === "mock") {
       await loadScript("dev-mock.js");
       S.dev = Grudge.createDevMock();
