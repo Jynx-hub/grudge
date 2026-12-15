@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y0WWTCK86865Q89YDC2ZSF",
+  "session_id": "7c6e17a4-53a1-440f-833f-6cde19cba941",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:34:14.199038Z",
+  "branch": "GTA",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "server.py",
+    "tests/test_wanted.py",
+    "web/README.md",
+    "web/app.js",
+    "web/index.html",
+    "web/mock.js",
+    "web/scene.js",
+    "web/styles.css"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "79270b2d533e",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 88,
+    "cache_creation_tokens": 128517,
+    "cache_read_tokens": 5144183,
+    "output_tokens": 29653,
+    "api_call_count": 43
+  },
+  "session_token_usage": {
+    "input_tokens": 88,
+    "cache_creation_tokens": 128517,
+    "cache_read_tokens": 5144183,
+    "output_tokens": 29653,
+    "api_call_count": 43
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
