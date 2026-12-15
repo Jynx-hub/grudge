@@ -161,6 +161,51 @@ def test_world_preview_reads_any_lore_file():
     assert client.post("/api/dev/world/preview", json={"lore": "x" * 50_000}).status_code == 422
 
 
+def test_publish_puts_the_saved_rules_in_the_graph():
+    # Cognee is stubbed: the store is a dict, so nothing cognifies and nothing bills.
+    from concurrent.futures import Future
+
+    from grudge import dev_api
+
+    graph = {"rules": None}
+    calls = []
+
+    def publish(rules, on_status=None):
+        calls.append(rules)
+        on_status("cognifying")
+        graph["rules"] = rules
+        done = Future()
+        done.set_result(None)
+        return done
+
+    real = memory.is_loaded, memory.publish_rules, memory.published_rules
+    memory.publish_rules, memory.published_rules = publish, lambda: graph["rules"]
+    try:
+        memory.is_loaded = lambda: False
+        assert client.post("/api/dev/tuning/publish").status_code == 409
+        assert calls == []
+
+        memory.is_loaded = lambda: True
+        client.put("/api/dev/tuning", json=tuning.PRESETS["ruthless"].model_dump())
+        body = client.post("/api/dev/tuning/publish").json()
+        assert calls == [tuning.render_rules(tuning.PRESETS["ruthless"])]  # what was saved, rendered
+        assert body["publish"]["status"] == "stored" and body["published"] is True
+        assert body["current_rules"] == calls[0]  # the game now runs on the published rules
+
+        moved = client.put("/api/dev/tuning", json=tuning.PRESETS["forgiving"].model_dump()).json()
+        assert moved["published"] is False and moved["current_rules"] == calls[0]  # a knob move publishes nothing
+    finally:
+        memory.is_loaded, memory.publish_rules, memory.published_rules = real
+        dev_api._publishing.update(status="idle", error=None)
+        client.put("/api/dev/tuning", json=tuning.PRESETS["normal"].model_dump())
+
+
+def test_published_rules_outlive_a_reset():
+    # A reset forgets what the player did; town records stay, and published rules are one.
+    assert memory._is_town_record([memory.LORE_SET, memory.RULES_SET])
+    assert not memory._is_town_record([memory.LIVE_SET, "knows_mara"])
+
+
 def test_the_game_api_is_unchanged():
     state = client.get("/api/state").json()
     assert [person["name"] for person in state["characters"]] == [person["name"] for person in town.cast()]

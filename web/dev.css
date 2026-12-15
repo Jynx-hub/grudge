@@ -288,8 +288,15 @@ h2 {
   color: var(--ink-dim);
 }
 
-.save-state.is-error {
+.save-state.is-error,
+.card-foot.is-error {
   color: var(--refused);
+}
+
+/* "Publish to Cognee" after its first press: the second one bills. */
+.btn-primary.is-armed {
+  border-color: var(--refused);
+  background: var(--refused);
 }
 
 .group {

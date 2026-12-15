@@ -5,7 +5,7 @@
     GET  /api/state  -> {characters: [...], events: [...], player, wanted: {stars, holders}}
     GET  /api/graph  -> {nodes: [...], edges: [...], highlight: [...]}
     POST /api/reset
-    POST /api/aldous {question} -> {answer, checkpoint_id, sources}
+    POST /api/aldous {question} -> {answer, checkpoint_id, sources, memories_used}
     GET  /           -> the web UI (web/), whose README holds the full contract
 
 Run:  make run     (or: ../.venv/bin/uvicorn server:app --port 8000)
@@ -308,7 +308,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Grudge", lifespan=lifespan)
-app.include_router(dev_api.router)  # the Dev Console's /api/dev routes; they read, the game is unchanged
+app.include_router(dev_api.router)  # the Dev Console's /api/dev routes; only a publish changes the game
 
 
 @app.post("/api/act")
@@ -519,14 +519,15 @@ class Ask(BaseModel):
 
 @app.post("/api/aldous")
 async def aldous(body: Ask | None = None) -> dict:
-    """Ask Aldous how the town was built. He answers from the chronicle in Cognee, nowhere else."""
+    """Ask Aldous about the town: what has happened in it, or how it was built.
+    He answers from the town graph and the chronicle in Cognee, nowhere else."""
     question = (body.question if body and body.question else "").strip() or ALDOUS_QUESTION
     try:
         # ask_aldous waits on the recall and the LLM, so it runs off the event loop.
         reply = await run_in_threadpool(grudge.ask_aldous, question)
     except Exception as error:  # noqa: BLE001  say what failed, without a stack trace
-        # A plain LookupError is ask_aldous saying there is no chronicle in this store, or
-        # that its graph is not built yet. A KeyError or IndexError is a fault like any other.
+        # A plain LookupError is ask_aldous saying this store holds neither the town nor
+        # the chronicle yet. A KeyError or IndexError is a fault like any other.
         if type(error) is LookupError:
             raise HTTPException(status_code=503, detail=str(error)) from error
         raise HTTPException(

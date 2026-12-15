@@ -3,8 +3,9 @@
 //
 // The cast and the graph come from the game's own API (api.js). The tuning, the
 // per-character scope and the world preview come from /api/dev/* (or dev-mock.js
-// in mock mode). The page changes nothing in the game: a tuning is saved and
-// rendered as lore text, not published to Cognee.
+// in mock mode). A knob move only saves the tuning and renders it as lore text;
+// "Publish to Cognee" puts those rules into the town's lore in the graph, and
+// from then on every character recalls them as customs.
 (function () {
   "use strict";
 
@@ -14,6 +15,8 @@
 
   const TIMEOUT_MS = 20000;
   const SAVE_DELAY_MS = 250;
+  const PUBLISH_POLL_MS = 3000;
+  const ARM_MS = 4000;
   // What the tuning model accepts as a tie label (grudge/tuning.py TieLabel).
   const TIE_LABEL = /^[A-Za-z][A-Za-z_ ]{0,39}$/;
 
@@ -26,6 +29,10 @@
     presets: {},
     rules: "",
     currentRules: "",
+    published: false, // the saved rules are the ones in the graph
+    publish: { status: "idle", error: null, seconds: 0 },
+    publishTimer: null,
+    armTimer: null,
     ties: [], // [{a, b, label, path}] between cast members, read from the graph
     spots: new Map(), // cast name -> {x, y}: where the dev left each node in the preview graph
     graphParts: { nodes: new Map(), links: [] }, // the preview graph's elements, for moving without a redraw
@@ -285,11 +292,14 @@
       const view = await S.dev.saveTuning(S.tuning);
       if (!S.saveAgain) {
         S.tuning.difficulty = view.tuning.difficulty;
-        S.rules = view.rules;
+        applyView(view);
         renderPresets();
-        renderRules();
         setSaveState(
-          S.mode === "mock" ? "MOCK · kept in this page only" : "Saved to .grudge_tuning.json · the game is unchanged"
+          S.mode === "mock"
+            ? "MOCK · kept in this page only"
+            : S.published
+              ? "Saved · live in the graph"
+              : "Saved · publish to change the game"
         );
       }
     } catch (err) {
@@ -352,15 +362,96 @@
     );
     const added = lines.filter((line) => line.kind === "added").length;
     const removed = lines.filter((line) => line.kind === "removed").length;
-    $("rules-note").textContent = added || removed ? `+${added} −${removed} · not published` : "No changes";
-    if (!$("publish-note").hidden) describePublish();
+    $("rules-note").textContent = S.published
+      ? "Live in the graph"
+      : added || removed
+        ? `+${added} −${removed} · not published`
+        : "No changes";
+    renderPublish();
   }
 
-  function describePublish() {
-    $("publish-note").textContent =
-      `Dry run. Publishing would replace the "Gossip rules" section of the lore with the ${plural(bullets(S.rules).length, "rule")} above ` +
-      "in the town's Cognee dataset (node set town_lore) and rebuild the graph, a metered cognify. " +
-      "This build stops before that step: your tuning is saved, and the game keeps running on the rules already in the graph.";
+  // ───────── publish ─────────
+
+  // What a GET/PUT/POST of the tuning says is live, and how a publish is going.
+  function applyView(view) {
+    S.rules = view.rules;
+    S.currentRules = view.current_rules;
+    S.published = Boolean(view.published);
+    S.publish = view.publish || { status: "idle", error: null, seconds: 0 };
+    renderRules();
+  }
+
+  const running = () => S.publish.status === "pending" || S.publish.status === "cognifying";
+
+  function renderPublish() {
+    const button = $("btn-publish");
+    const note = $("publish-note");
+    const armed = button.classList.contains("is-armed");
+    button.disabled = S.mode === "mock" || running() || (S.published && !armed);
+    if (!armed) button.textContent = running() ? "Publishing…" : S.published ? "Published" : "Publish to Cognee";
+    let text = "";
+    if (S.mode === "mock") text = "MOCK · publishing needs the live server: it writes to the Cognee graph.";
+    else if (S.publish.status === "failed") text = S.publish.error || "The rules could not be published.";
+    else if (S.publish.status === "pending") text = "Sending the rules to Cognee…";
+    else if (S.publish.status === "cognifying")
+      text = `Cognee is building the rules into the graph (about ${S.publish.seconds} s). Characters recall the old rules until it finishes.`;
+    else if (armed)
+      text =
+        `Publishing adds the ${plural(bullets(S.rules).length, "rule")} above to the town's lore in Cognee (node set town_lore), ` +
+        `replacing any published before, and rebuilds the graph: a metered cognify of about ${S.publish.seconds} s. ` +
+        "Every character recalls them as customs from then on, and they survive a restart.";
+    else if (S.published && S.publish.status === "stored")
+      text = "Published. Every character now recalls these rules from the graph.";
+    note.textContent = text;
+    note.hidden = !text;
+    note.classList.toggle("is-error", S.publish.status === "failed");
+  }
+
+  function disarmPublish() {
+    clearTimeout(S.armTimer);
+    $("btn-publish").classList.remove("is-armed");
+    renderPublish();
+  }
+
+  // Billed, so it takes two presses, like "Reset town" in the game.
+  async function publishRules() {
+    const button = $("btn-publish");
+    if (S.mode === "mock" || running()) return;
+    if (!button.classList.contains("is-armed")) {
+      button.classList.add("is-armed");
+      button.textContent = "Press again to publish";
+      S.armTimer = setTimeout(disarmPublish, ARM_MS);
+      renderPublish();
+      return;
+    }
+    clearTimeout(S.armTimer);
+    button.classList.remove("is-armed");
+    button.disabled = true;
+    try {
+      // The server publishes what is saved, so save the knobs on screen first.
+      clearTimeout(S.saveTimer);
+      await S.dev.saveTuning(S.tuning);
+      applyView(await S.dev.publish());
+      setSaveState("Saved · publishing");
+      pollPublish();
+    } catch (err) {
+      S.publish = { ...S.publish, status: "failed", error: err.message };
+      renderPublish();
+    }
+  }
+
+  function pollPublish() {
+    clearTimeout(S.publishTimer);
+    if (!running()) return;
+    S.publishTimer = setTimeout(async () => {
+      try {
+        applyView(await S.dev.tuning());
+        if (!running()) setSaveState(S.published ? "Saved · live in the graph" : "Saved · publish to change the game");
+      } catch (err) {
+        setSaveState(err.message, true);
+      }
+      pollPublish();
+    }, PUBLISH_POLL_MS);
   }
 
   // ───────── projection ─────────
@@ -1039,6 +1130,7 @@ ask_aldous(question)                // the Town Historian, on how the town was b
     return {
       tuning: () => request("GET", "/api/dev/tuning"),
       saveTuning: (tuning) => request("PUT", "/api/dev/tuning", tuning),
+      publish: () => request("POST", "/api/dev/tuning/publish"),
       scope: (name) => request("GET", `/api/dev/scope/${encodeURIComponent(name)}`),
       previewWorld: (lore) => request("POST", "/api/dev/world/preview", { lore }),
     };
@@ -1053,12 +1145,7 @@ ask_aldous(question)                // the Town Historian, on how the town was b
       });
     }
     $("game-link").href = `./${window.location.search}`; // keep ?mock= and ?api= on the way back
-    $("btn-publish").addEventListener("click", () => {
-      const note = $("publish-note");
-      note.hidden = !note.hidden;
-      $("btn-publish").setAttribute("aria-expanded", String(!note.hidden));
-      if (!note.hidden) describePublish();
-    });
+    $("btn-publish").addEventListener("click", publishRules);
     $("proj-target").addEventListener("change", renderProjection);
     $("proj-count").addEventListener("change", renderProjection);
     $("graph-reset").addEventListener("click", resetSpots);
@@ -1105,8 +1192,8 @@ ask_aldous(question)                // the Town Historian, on how the town was b
     S.graph = graph.status === "fulfilled" && graph.value ? graph.value : { nodes: [], edges: [] };
     S.tuning = view.value.tuning;
     S.presets = view.value.presets;
-    S.rules = view.value.rules;
-    S.currentRules = view.value.current_rules;
+    applyView(view.value);
+    pollPublish(); // a publish started before this page loaded keeps reporting
     readTies();
     S.spots = loadSpots();
     $("graph-reset").hidden = !S.cast.some((person) => S.spots.has(person.name));

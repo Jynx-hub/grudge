@@ -2,17 +2,22 @@
 
     GET  /api/dev/tuning             -> {tuning, presets, rules, current_rules, published}
     PUT  /api/dev/tuning   {Tuning}  -> the same, after saving
+    POST /api/dev/tuning/publish     -> the same, once the saved rules are on their way into Cognee
     GET  /api/dev/scope/{character}  -> what that character knows, and what they do not (or forgot)
     POST /api/dev/world/preview {lore} -> the cast and sections found in a lore file
 
-Nothing here calls an LLM or writes to Cognee. The tuning is saved to a file
-and rendered as lore text; it is not published to the graph, so the game's
-reactions do not change. scope reads Cognee's stored records and graph.
+A knob move only saves the tuning to a file and renders it as lore text. The
+game changes when the dev publishes: the rules go into the town's lore in
+Cognee (a metered cognify, in the background), and every character recalls
+them as customs from then on. Nothing else here calls an LLM or writes to
+Cognee; scope reads Cognee's stored records and graph.
 """
 
 from __future__ import annotations
 
 import re
+import threading
+from concurrent.futures import Future
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -21,10 +26,16 @@ from grudge import memory, town, tuning
 
 router = APIRouter(prefix="/api/dev", tags=["dev console"])
 
+PUBLISH_SECONDS = 20  # one short record plus a cognify, of the order of a remember (~15 s)
 LOAD_SECONDS = 65  # measured for Hollowbrook's two sources; a first load of any world is of this order
 # What a world's lore needs before it can be loaded, then what only the UI reads.
 _REQUIRED = ("Characters", "Family tree and relationships", tuning.SECTION)
 _DISPLAY = ("Shops and base prices", "Town map symbols")
+
+# The publish in flight or last finished, for this server's lifetime. What is live
+# is read back from Cognee, so a restart loses only this progress note.
+_publishing = {"status": "idle", "error": None}  # idle -> pending -> cognifying -> stored (or failed)
+_publish_lock = threading.Lock()
 
 
 class World(BaseModel):
@@ -40,14 +51,30 @@ def _cast_name(name: str) -> str:
     raise HTTPException(status_code=404, detail="No such character in this world.")
 
 
+def _live_rules() -> str | None:
+    """The rules last published into the graph; None when none were, or the store can't be read."""
+    try:
+        return memory.published_rules()
+    except Exception:  # noqa: BLE001  an unloaded or unreadable store has published nothing
+        return None
+
+
 def _view(current: tuning.Tuning) -> dict:
-    lore = town.sections(town.LORE.read_text(encoding="utf-8"))
+    rules = tuning.render_rules(current)
+    live = _live_rules()
+    if live is None:
+        lore = town.sections(town.LORE.read_text(encoding="utf-8"))
+        live = f"## {tuning.SECTION}\n\n{lore.get(tuning.SECTION, '')}\n"
+    with _publish_lock:
+        progress = dict(_publishing)
     return {
         "tuning": current.model_dump(),
         "presets": {name: preset.model_dump() for name, preset in tuning.PRESETS.items()},
-        "rules": tuning.render_rules(current),
-        "current_rules": f"## {tuning.SECTION}\n\n{lore.get(tuning.SECTION, '')}\n",
-        "published": False,  # the rules are not in the graph: the game still runs on current_rules
+        "rules": rules,
+        "current_rules": live,  # what the game runs on: the published rules, else the lore file's own
+        # True once these exact rules are in the graph, which is what the characters recall.
+        "published": progress["status"] in ("idle", "stored") and live.strip() == rules.strip(),
+        "publish": {**progress, "seconds": PUBLISH_SECONDS, "billed": True},
     }
 
 
@@ -66,6 +93,37 @@ def put_tuning(body: tuning.Tuning) -> dict:
         return _view(tuning.save(body))
     except OSError as error:
         raise HTTPException(status_code=500, detail="The tuning could not be saved.") from error
+
+
+@router.post("/tuning/publish")
+def publish_tuning() -> dict:
+    """Publish the saved tuning's rules into the town's lore in Cognee. Returns at once.
+
+    Billed: the cognify makes LLM calls. The characters recall the new rules once
+    the status reaches "stored"; until then they recall the ones before.
+    """
+    if not memory.is_loaded():
+        raise HTTPException(status_code=409, detail="The town is not loaded into Cognee yet.")
+    current = tuning.load()
+    with _publish_lock:
+        if _publishing["status"] in ("pending", "cognifying"):
+            raise HTTPException(status_code=409, detail="A publish is already running.")
+        _publishing.update(status="pending", error=None)
+
+    def on_status(status: str) -> None:
+        with _publish_lock:
+            _publishing["status"] = status
+
+    def done(future: Future) -> None:
+        error = future.exception()
+        with _publish_lock:
+            if error is None:
+                _publishing.update(status="stored", error=None)
+            else:
+                _publishing.update(status="failed", error=f"The rules could not be published ({type(error).__name__}).")
+
+    memory.publish_rules(tuning.render_rules(current), on_status).add_done_callback(done)
+    return _view(current)
 
 
 @router.get("/scope/{character}")

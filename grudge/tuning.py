@@ -2,9 +2,9 @@
 
 A Tuning is never read by react(). It renders to a "## Gossip rules" section:
 the same plain-language customs the lore file already carries, which every
-character recalls from the graph before deciding. Publishing that section to
-Cognee is not wired yet, so for now this module validates, saves and renders,
-and the running game is unaffected.
+character recalls from the graph before deciding. This module validates, saves
+and renders; memory.publish_rules() puts the rendered section into the graph,
+and only then does the game change.
 
 Pure Python: no Cognee call, no LLM call.
 """

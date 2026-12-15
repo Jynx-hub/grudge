@@ -151,6 +151,7 @@
       rules: renderRules(current),
       current_rules: CURRENT_RULES,
       published: false,
+      publish: { status: "idle", error: null, seconds: 20, billed: true },
     });
 
     return {

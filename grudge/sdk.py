@@ -29,7 +29,7 @@ class Decision(BaseModel):
 
 # Who the player is. Without it both LLM calls map "the player" onto whichever
 # wrongdoer the character does remember (Hilda took the player for Corvin).
-_PLAYER = (
+PLAYER = (
     "The player is a newcomer, written in the records only as 'the player'. No person "
     "the records call by a name is the player, and what those people did is not "
     "something the player did."
@@ -88,7 +88,7 @@ def drink_amnesia(character: str, on_status: memory.Status | None = None) -> Fut
 def _what_happened(character: str) -> str:
     """The recall question for what the player has done, as this character knows it."""
     return (
-        f"{_PLAYER} What has the player done in Hollowbrook that {character} witnessed "
+        f"{PLAYER} What has the player done in Hollowbrook that {character} witnessed "
         f"or was told about? If the records {character} knows hold no event done by the "
         f"player, answer only: '{character} knows nothing about the player.' Otherwise, "
         f"for each event say who was involved, how they felt, who told {character}, and "
@@ -123,7 +123,7 @@ def decide(character: str, player_action: str, recalled: str) -> Decision:
     return memory.run(
         LLMGateway.acreate_structured_output(
             text_input=f"MEMORY:\n{recalled}\n\n<player_action>\n{action}\n</player_action>",
-            system_prompt=_SYSTEM.format(character=character, player=_PLAYER),
+            system_prompt=_SYSTEM.format(character=character, player=PLAYER),
             response_model=Decision,
         )
     )

@@ -112,17 +112,18 @@ The store is single-writer, so do not run the MCP server and `make run` on the s
 
 `make run` (or the always-on server above), then open `http://localhost:8000/dev.html`. It is the game developer's side of Grudge, on its own page next to the game, with Hollowbrook as the sample world:
 
-- **Tune.** Difficulty presets and knobs for grudge strength, gossip spread, reaction rate and how much an NPC weighs. The knobs are `grudge/tuning.py`'s `Tuning`, and they render to a `## Gossip rules` lore section: customs the characters would recall from the graph, never if-statements in `react`. A projection shows who would hear an insult along the ties in `/api/graph`.
+- **Tune.** Difficulty presets and knobs for grudge strength, gossip spread, reaction rate and how much an NPC weighs. The knobs are `grudge/tuning.py`'s `Tuning`, and they render to a `## Gossip rules` lore section: customs the characters recall from the graph, never if-statements in `react`. **Publish to Cognee** (two presses, billed) adds that section to the town's lore. A projection shows who would hear an insult along the ties in `/api/graph`.
 - **Inspect.** What one character witnessed, was told, and missed: the one shared graph, scoped per character.
 - **Connect.** Copy-paste SDK, HTTP, JavaScript and MCP snippets.
 - **Your world.** Paste a lore file and see the cast and sections Grudge reads from it (`web/samples/saltmarsh_lore.md` is a second sample world).
 
-**It is a placeholder for now and does not change the game.** A tuning is saved to `.grudge_tuning.json` (`GRUDGE_TUNING=/path` picks another file, inside this repo, the folder that holds it, or the system temp folder) and rendered, but not published to Cognee; a second world is previewed, but not loaded. None of the routes below calls the LLM.
+**Moving a knob does not change the game; publishing does.** A knob move saves the tuning to `.grudge_tuning.json` (`GRUDGE_TUNING=/path` picks another file, inside this repo, the folder that holds it, or the system temp folder) and renders it. Publishing adds the rendered rules to the `hollowbrook` dataset in node sets `town_lore` and `gossip_rules`, replacing any published before, and cognifies in the background (about 20 s, metered). From then on every character's customs recall and every gossip recall reads them, a reset keeps them, and they survive a restart. The rules say they replace the lore file's own "Gossip rules" where the two differ; that file is not edited. A second world is previewed, but not loaded. Only the publish route calls the LLM.
 
 | Endpoint | Body | Returns |
 |---|---|---|
-| `GET /api/dev/tuning` | | `{tuning, presets, rules, current_rules, published: false}` |
+| `GET /api/dev/tuning` | | `{tuning, presets, rules, current_rules, published, publish: {status, error, seconds, billed}}` |
 | `PUT /api/dev/tuning` | a `Tuning` | the same, after saving |
+| `POST /api/dev/tuning/publish` | | the same, once the saved rules are on their way into Cognee (billed; `409` while one runs or before the town is loaded) |
 | `GET /api/dev/scope/{character}` | | `{witnessed, heard, missed, nodes: {lore, own, graph}}` |
 | `POST /api/dev/world/preview` | `{lore}` | `{title, characters, checks, ready, load}` |
 

@@ -62,9 +62,10 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 `/dev.html` is the game developer's page: tune the NPCs, see what each one knows, copy the integration code, preview a lore file. It takes the same URL switches as the game (`?mock=1`, `?mock=0`, `?api=`), and `#tune`, `#inspect`, `#connect` or `#world` opens a tab directly. The game page does not link to it and does not change.
 
 - The cast comes from `/api/state` and the ties from `/api/graph`, like the game. The tie checkboxes under "Gossip spread" are the edge labels found between cast members in that graph (directly, or through a shared family node); none are listed in the frontend.
-- The tuning, the per-character scope and the world preview come from `/api/dev/*` (`grudge/dev_api.py`). Moving a knob saves the tuning with `PUT /api/dev/tuning` and shows the rules text that comes back.
+- The tuning, the per-character scope and the world preview come from `/api/dev/*` (`grudge/dev_api.py`). Moving a knob saves the tuning with `PUT /api/dev/tuning` and shows the rules text that comes back. The diff compares it with `current_rules`, the rules the game runs on: the published ones, or the lore file's own before any publish.
+- "Publish to Cognee" takes two presses, because it bills. It saves the knobs on screen, calls `POST /api/dev/tuning/publish`, and polls `GET /api/dev/tuning` every 3 s while `publish.status` is `pending` or `cognifying`. Disabled in mock mode.
 - **The projection is arithmetic in the browser, not a Cognee recall**, and it is labelled as such. It walks the graph's ties by the knobs (hops, pass-on chance, chosen ties) to show who an insult would reach. With no ties picked it follows every tie, because the page cannot tell a friend from a rival.
-- Nothing here changes the game: the tuning is not published to Cognee, and "Load into Cognee" is disabled.
+- Only a publish changes the game. "Load into Cognee" on the world tab is still disabled.
 - In mock mode the rules text, the remembered events and the world preview are fake copies in `dev-mock.js`, each prefixed `MOCK`. The mock cannot read a lore file, so it always previews the Saltmarsh sample and says so.
 
 ## API contract the UI expects

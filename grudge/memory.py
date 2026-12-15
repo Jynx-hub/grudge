@@ -28,6 +28,9 @@ ONTOLOGY = DATA / "hollowbrook_ontology.owl"
 DATASET = "hollowbrook"
 LORE_SET = "town_lore"
 LIVE_SET = "live_events"  # marks records made at runtime; no recall is scoped to it
+# Marks the gossip rules the Dev Console published. The record is also in LORE_SET,
+# so every character recalls it as a town custom; this set only finds it again.
+RULES_SET = "gossip_rules"
 # How far Cognee's feedback weights (moved by improve) shift recall ranking, 0 to 1.
 FEEDBACK_INFLUENCE = 0.3
 STORE = Path(os.environ.get("GRUDGE_STORE") or REPO / ".cognee_store").resolve()
@@ -295,13 +298,18 @@ async def _drop_session(session_id: str) -> None:
 
 
 async def _recall(
-    node_sets: list[str],
+    node_sets: list[str] | None,
     question: str,
     response_model=None,
     session_id: str | None = None,
     only_context: bool = False,
+    dataset: str = DATASET,
+    query_type: SearchType = SearchType.GRAPH_COMPLETION,
 ) -> list:
-    """One graph recall scoped to node sets, answered from the graph alone.
+    """One recall over a dataset scoped to node sets, answered from the graph alone.
+
+    node_sets None reads the whole dataset: every villager's memory at once.
+    Only the Town Historian recalls like that; a villager never does.
 
     With only_context Cognee stops after retrieval: the result is the question
     and the graph context it found for it, and no model writes an answer.
@@ -317,8 +325,8 @@ async def _recall(
     try:
         results = await cognee.recall(
             question,
-            query_type=SearchType.GRAPH_COMPLETION,
-            datasets=[DATASET],
+            query_type=query_type,
+            datasets=[dataset],
             node_name=node_sets,
             response_model=response_model,
             session_id=session_id,
@@ -496,6 +504,21 @@ def recall(character: str, question: str) -> str:
     return run(_recall_text(character, question))
 
 
+async def recall_context(
+    question: str,
+    node_sets: list[str] | None = None,
+    dataset: str = DATASET,
+    query_type: SearchType = SearchType.GRAPH_COMPLETION,
+) -> str:
+    """The context Cognee retrieves for a question, with no answer written from it.
+
+    Left unscoped it reads the whole town: the lore and everything any villager
+    witnessed or was told, events recorded at runtime included.
+    """
+    results = await _recall(node_sets, question, only_context=True, dataset=dataset, query_type=query_type)
+    return "\n".join(text for r in results if (text := getattr(r, "text", None)))
+
+
 async def _recall_all(character: str, questions: list[str], only_context: bool) -> list[str]:
     return list(
         await asyncio.gather(*(_recall_text(character, q, only_context) for q in questions))
@@ -570,6 +593,58 @@ def live_records() -> list[dict]:
     return run(_live_records())
 
 
+_RULES_HEADER = (
+    "These are Hollowbrook's current gossip rules, set by the game's developer. "
+    'They replace the "Gossip rules" in town_lore.md wherever the two differ.'
+)
+
+
+async def _publish_rules(rules: str, on_status: Status | None) -> None:
+    async with _write_lock:
+        town = await _town()
+        if town is None:
+            raise MemoryNotReady("The town is not loaded yet, so there is no lore to publish into.")
+        # One published set of rules at a time: the last publish replaces the one before.
+        for row in await cognee.datasets.list_data(town.id):
+            if RULES_SET in _sets(row):
+                await cognee.forget(data_id=row.id, dataset_id=town.id)
+        await cognee.add(
+            f"Source: gossip_rules.md (published from the Dev Console)\n\n{_RULES_HEADER}\n\n{rules}",
+            dataset_name=DATASET,
+            node_set=[LORE_SET, RULES_SET],
+        )
+        if on_status:
+            on_status("cognifying")
+        await _cognify()
+
+
+def publish_rules(rules: str, on_status: Status | None = None) -> Future:
+    """Put a "## Gossip rules" section into the town's lore, replacing any published before.
+
+    It goes in as common knowledge (LORE_SET), so every character's customs recall
+    and every gossip recall reads it from then on. Returns at once; the cognify
+    runs on the background loop, like remember().
+    """
+    return _in_background(_publish_rules(rules, on_status))
+
+
+async def _published_rules() -> str | None:
+    town = await _town()
+    if town is None:
+        return None
+    for row in await cognee.datasets.list_data(town.id):
+        if RULES_SET in _sets(row):
+            text = await _stored_text(row)
+            start = text.find("## ")
+            return text[start:] if start >= 0 else text
+    return None
+
+
+def published_rules() -> str | None:
+    """The gossip rules last published into the graph, or None if none were."""
+    return run(_published_rules())
+
+
 async def _graph() -> tuple[list, list]:
     town = await _town()
     if town is None:
@@ -612,8 +687,11 @@ def _sets(row) -> list[str]:
 
 
 def _is_town_record(sets: list[str]) -> bool:
-    """True for the loaded sources (lore, past events): nothing runtime wrote."""
-    return bool(sets) and all(name == LORE_SET or name.startswith("knows_") for name in sets)
+    """True for the town's own sources (lore, past events, published gossip rules):
+    nothing the player's actions wrote, so no forget or reset takes it away."""
+    return bool(sets) and all(
+        name in (LORE_SET, RULES_SET) or name.startswith("knows_") for name in sets
+    )
 
 
 async def _stored_text(row) -> str:

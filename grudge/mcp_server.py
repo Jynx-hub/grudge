@@ -35,8 +35,8 @@ server = FastMCP(
         "The memory of a small game town, held in a Cognee knowledge graph. Every character "
         "remembers what they witnessed or were told, and nothing else. Call town_graph first "
         "to see who lives there, then recall_town to ask what one of them knows, "
-        "remember_event to have characters witness something new, and ask_aldous for how "
-        "the town was built. Every tool but town_graph makes metered LLM calls."
+        "remember_event to have characters witness something new, and ask_aldous for what "
+        "the whole town knows, or how it was built. Every tool but town_graph makes metered LLM calls."
     ),
 )
 
@@ -98,8 +98,8 @@ def _remember_event(text: str, witnesses: list[str]) -> dict:
 def _ask_aldous(question: str) -> dict:
     try:
         return grudge.ask_aldous(question).model_dump()
-    except LookupError as error:  # the chronicle dataset is not loaded in this store
-        raise RuntimeError(f"Aldous has no chronicle to read from. {error}") from error
+    except LookupError as error:  # neither the town nor the chronicle is loaded in this store
+        raise RuntimeError(f"Aldous has no records to read from. {error}") from error
 
 
 def _town_graph() -> dict:
@@ -160,11 +160,12 @@ async def remember_event(text: str, witnesses: list[str]) -> dict:
 
 @server.tool()
 async def ask_aldous(question: str) -> dict:
-    """Ask Aldous, the Town Historian, how the town was built.
+    """Ask Aldous, the Town Historian, about the town: what has happened, or how it was built.
 
-    He answers from the chronicle dataset (the project's Entire checkpoints,
-    loaded into Cognee) and cites the checkpoint he read it in. He knows nothing
-    of town gossip. Metered: one LLM call.
+    He keeps the town's record: his recall reads the whole town graph (every
+    villager's memories, so he can say what the town thinks of the player) and
+    the chronicle dataset (the project's Entire checkpoints, loaded into Cognee),
+    citing the checkpoint when he answers from it. Metered: one LLM call.
     """
     return await asyncio.to_thread(_ask_aldous, question)
 

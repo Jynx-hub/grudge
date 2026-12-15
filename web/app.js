@@ -680,11 +680,17 @@
   function renderAldousReply(reply) {
     const checkpointId = String(reply.checkpoint_id || "").trim();
     const sources = Array.isArray(reply.sources) ? reply.sources.map(String) : [];
-    return [
-      el("blockquote", { class: "aldous-line" }, citing(String(reply.answer || "…"), checkpointId)),
-      el(
-        "div",
-        { class: "aldous-cite" },
+    const memories = Array.isArray(reply.memories_used) ? reply.memories_used.map(String) : [];
+    const cite = el("div", { class: "aldous-cite" });
+    if (memories.length) {
+      cite.append(
+        el("span", { class: "box-label", text: "From the town's memory" }),
+        el("ul", { class: "memories-list" }, memories.map((memory) => el("li", { text: memory })))
+      );
+    }
+    // An answer about the build cites its checkpoint; one about the town has none to cite.
+    if (checkpointId || sources.length || !memories.length) {
+      cite.append(
         el(
           "p",
           { class: "aldous-cite-row" },
@@ -698,8 +704,9 @@
         sources.length
           ? el("ul", { class: "memories-list aldous-sources" }, sources.map((source) => el("li", { text: source })))
           : el("p", { class: "aldous-none", text: "Aldous named no sources." })
-      ),
-    ];
+      );
+    }
+    return [el("blockquote", { class: "aldous-line" }, citing(String(reply.answer || "…"), checkpointId)), cite];
   }
 
   function renderAldous() {
@@ -719,15 +726,15 @@
           { class: "resp-empty" },
           el("p", {
             class: "resp-empty-sub",
-            text: "Aldous keeps the chronicle of how this town was built: an Entire checkpoint from the build, loaded into the town's memory. Ask, and he reads his answer out of it.",
+            text: "Aldous keeps the town's record. Every villager knows only what they saw or were told, but all of it reaches him, along with the chronicle of how the town was built (an Entire checkpoint). Ask what the town thinks of you, or how it came to be.",
           })
         )
       );
     } else if (waiting) {
       const beat = thinkingBeat(
         ask.startedAt,
-        [el("strong", { text: "Aldous" }), " is leafing through the chronicle…"],
-        S.mode === "mock" ? "MOCK · pretending to read the chronicle" : "recalling the build's checkpoint · this can take a minute"
+        [el("strong", { text: "Aldous" }), " is leafing through his records…"],
+        S.mode === "mock" ? "MOCK · pretending to read the chronicle" : "recalling the town's memory and the chronicle · this can take a minute"
       );
       aldousTimer = beat.timer;
       root.append(beat.node);
@@ -738,7 +745,7 @@
           { class: "resp-error", role: "alert" },
           el("p", { class: "resp-error-title", text: "Aldous did not answer." }),
           el("p", { class: "resp-error-sub", text: ask.error }),
-          el("p", { class: "resp-error-sub", text: "Nothing is made up when the chronicle cannot be read. Try again once it is back." })
+          el("p", { class: "resp-error-sub", text: "Nothing is made up when his records cannot be read. Try again once they are back." })
         )
       );
     } else {
