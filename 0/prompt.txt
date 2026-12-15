@@ -1,0 +1,12 @@
+Work in this repo worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-merge, branch main). Do NOT touch ../grudge or ../grudge-core. Do not push. Do not run metered tests.
+
+The project now has a new decision checkpoint: Entire checkpoint 01M9XRD20RT84STP6ZDRRKS62H, attached to merge commit 0073083 "Merge core-next into main". Read its commit message with: git log -1 --format=%B 0073083 . You may also read its summary with: entire checkpoint explain 01M9XRD20RT84STP6ZDRRKS62H (not --full).
+
+Task:
+1. Create data/REDACTED.md in the same format as the existing data/REDACTED.md (read it first): first line is the bare checkpoint ID, then the chronicle title, Checkpoint ID, Commit, Repository https://github.com/Jynx-hub/grudge, files, and sections for the decision, the rejected alternatives, and why. The decision is: the ontology drives extraction AND shared Character descriptions are sealed after cognify, so a villager's event never leaks through a shared node. Rejected: per-villager datasets, and unsealed shared nodes. Commit: 0073083. Keep it factual and grounded in the commit message. Because Aldous is asked why each villager only knows what they saw, the entry must also explain, accurately, that per-character memory uses Cognee node sets in one shared graph (the earlier decision), and how sealing protects that isolation. Name the decision in a short quotable phrase.
+2. Remove the old data/REDACTED.md with git rm, so data/ holds only the new chronicle entry and Aldous cites the new one.
+3. Update tests/test_aldous.py: CHECKPOINT_ID must be the new ID 01M9XRD20RT84STP6ZDRRKS62H. Keep its other assertions sensible for the new entry.
+4. grudge/historian.py must stay free of hard-coded checkpoint IDs and build facts.
+5. Check with grep that no tracked file other than the handoff note still expects the old ID, and that ../.venv/bin/python -m py_compile tests/test_aldous.py passes.
+6. Commit with the message: Point Aldous's chronicle at the merge decision checkpoint
+7. As your very last step, after committing, run: touch ../.done-aldous2
