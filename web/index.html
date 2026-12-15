@@ -54,7 +54,7 @@
     <div class="col col-left">
       <section id="response" class="panel response" aria-live="polite" aria-label="Reaction"></section>
 
-      <section class="panel action" aria-labelledby="action-title">
+      <section id="action-panel" class="panel action" aria-labelledby="action-title" hidden>
         <h2 id="action-title">Your move <span id="action-target" class="h2-note"></span></h2>
         <form id="action-form" class="action-form" autocomplete="off">
           <label class="visually-hidden" for="action-text">What you say or do</label>
@@ -72,7 +72,7 @@
     <div id="stage" class="stage">
       <div class="stage-tools">
         <button id="btn-overview" class="btn btn-quiet btn-glass" type="button" title="Fly back to the whole town (or double-click the ground)">🏘️ Whole town</button>
-        <span class="stage-hint">drag to look around · click a townsperson</span>
+        <span class="stage-hint">WASD to walk · E to talk · drag to look</span>
         <span id="scene-mock" class="scene-mock" hidden>MOCK town · scripted, not Cognee</span>
       </div>
 

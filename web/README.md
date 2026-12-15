@@ -27,10 +27,14 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 
 ## The 3D town
 
-- One stall per character in `/api/state`, in that order, standing in a crescent that faces you. Above each: the character's emoji in a **mood ring** (calm green, wary amber, hostile red, banned grey with an X), a name plate, and a **price tag** with the current multiplier.
-- **Camera:** it sways slowly on its own. Drag to orbit, scroll to zoom. Click a stall (or a roster chip) and it flies to that character. "Whole town", or a double-click on the ground, flies back out.
-- **Gossip:** when a reaction comes back, glowing particles travel along an arc from the character the memory came from to the character who reacted, and the arc is labelled with the tie between them, for example `cousin of`. The arc stays, with a slow stream along it, until the next action. A reaction that used only its own memories gets a spiral around that character instead.
-- **Gossip graph** (top bar) opens the full 2D graph in a panel over the town. The town reframes itself into the space that is left.
+- **A town, not a row of stalls.** A cobbled plaza round the well, one open-fronted shop per character in `/api/state` (in that order, on an arc along the north side), houses behind and beside them, a road in from the south gate, lamps and a fence. The streets depend on how many shops there are, never on whose they are.
+- **People in the buildings.** Each shopkeeper is a low-poly figure standing behind their own counter. Over the roof is the shop's sign: the character's emoji in a **mood ring** (calm green, wary amber, hostile red, banned grey with an X), a name plate, and a **price tag** with the current multiplier. Walk up to a shop and its roof fades so you can see inside. You can step in through the doorway beside the counter.
+- **You.** The figure with the gold ring at its feet is the player. **WASD or the arrow keys** walk, Shift runs, and the camera rides behind. Keys steer relative to the camera. Walls, counters, the well and the fence stop you. Drag to orbit, scroll to zoom.
+- **Talking.** Walk up to a villager and they become the one you are facing, the same selection a roster chip makes. They turn to you, or turn their back if their mood is `banned`. The chat box is hidden while you walk around: **E** opens it, and **Esc** or a walking key closes it and hands the keyboard back to walking. A click on a shop or a roster chip walks you there. The quick buttons work from anywhere: you walk over while the villager thinks. The line they answer with shows in a bubble over their head as well as in the reaction card.
+- **Villagers calling on each other.** Every so often a keeper walks round their counter and over to another's shop, and a bubble shows the tie between the two. Only pairs that `/api/graph` joins with an edge do this, and the bubble is that edge's label (`cousin of`). With an empty graph nobody visits anybody. Off under `prefers-reduced-motion`.
+- **Gossip:** when a reaction comes back, the camera frames the path, glowing particles travel along an arc from the character the memory came from to the character who reacted, and the arc is labelled with the tie between them, for example `cousin of`. The one who told then walks over to the one who was told. The arc stays, with a slow stream along it, until the next action. A reaction that used only its own memories gets a spiral around that character's sign instead.
+- **Whole town**, or a double-click on the ground, flies up over the town. Any walking key brings the camera back behind you.
+- **Gossip graph** (top bar) opens the full 2D graph in a panel over the town.
 - **📜 Ask Aldous** (top bar) opens the Town Historian's panel in the same space, so it closes the graph and the graph closes it. Ask how the town was built (the question box comes prefilled) and he answers from the build's own chronicle: the answer, with the Entire checkpoint ID lit up wherever it appears, the sources the entry names, and a link to the checkpoints on Entire.
 - Built for a projector: one screen, no scrolling, at 1440x900 and at 16:9. It renders at up to 2x pixel ratio and drops the ratio by itself if the machine cannot hold 60fps.
 
@@ -41,8 +45,9 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 | `index.html` | Page skeleton, the import map for Three.js, and a strict Content-Security-Policy. |
 | `styles.css` | The only stylesheet. Sized in `rem`; the root font size follows the viewport, so 1440x900 is the reference and other projector resolutions scale without scrolling. |
 | `api.js` | API client, plus the live-or-mock decision. |
-| `app.js` | Rendering and interaction. Holds no character, price or reaction data. Works out the gossip hops from `/api/graph`. |
-| `scene.js` | The 3D town (ES module, imports Three.js). Draws the cast and the hops it is handed. Houses vary by a hash of the character's name, not by who they are. |
+| `app.js` | Rendering and interaction. Holds no character, price or reaction data. Works out the gossip hops, and which townsfolk are tied to each other, from `/api/graph`. |
+| `scene.js` | The 3D town (ES module, imports Three.js): the streets, the shops, the player, the camera and where the townsfolk walk. Draws the cast, the hops and the ties it is handed. Shops vary by a hash of the character's name, not by who they are. |
+| `people.js` | The low-poly figures (ES module, imports Three.js) and their standing, walking and talking poses. A figure's looks come from the same name hash. |
 | `graph.js` | Force-directed gossip graph on a 2D canvas. Draws whatever `/api/graph` returns. |
 | `mock.js` | Fake backend. Fetched only in mock mode. All mock data stays in this file. |
 
@@ -67,6 +72,8 @@ Notes for whoever implements the backend:
 - `highlight` is the path the last reaction recalled, **in order**, ending at the character who reacted, for example `[<event id>, <Mara's node id>, <Bram's node id>]`. In the 2D graph every edge whose two ends are both in the list glows, and a spark walks the list in order. An event id in `highlight` also marks that entry as "recalled" in the memory log.
 - **The 3D gossip arcs come from the same `highlight`.** The characters in it, in order, are the hops: `[event, Mara, Bram]` draws one arc, Mara to Bram. A `highlight` that does not end at the character who just reacted is treated as stale and ignored. Without at least two characters in it there is no arc, only the spiral for "used its own memories" (when `memories_used` is not empty).
 - **The label on an arc is read from `edges`, never from the frontend.** A direct edge between the two characters gives its `label` (`cousin_of` is shown as `cousin of`). With no direct edge, the UI looks for the shortest route of up to 3 edges through nodes that are neither characters nor events, such as a shared Family node, and shows the edge labels and that node's label (`member of · Thornwood family`). If the graph holds no tie, the arc has no relationship label.
+- **Who calls on whom in the 3D town comes from `edges` too.** Every edge whose two ends are both characters makes that pair one that may visit each other, and its `label` is what their bubble shows. Nothing else decides it, so a graph with no edge between two characters never shows them together.
+- **A speech bubble only repeats the API.** It holds `decision.line` from `/api/act`, or an edge `label` from `/api/graph`. The frontend writes no dialogue.
 - A graph node counts as a character when its `label` or `id` matches a character `name` from `/api/state` (case-insensitive), or its `type` contains `character`. Types containing `event`, `grudge` and `family` get their own styling. Underscores in edge labels are shown as spaces.
 - Optional: a character may carry `wares: [{item, base_price}]`. The price box then shows `base × multiplier = total` per item. Without it the box shows `base ×2.0`.
 - `/api/act` may take up to 90 s before the UI gives up. A "thinking…" beat with a running clock covers the wait, and the character's badge pulses in the town. Errors are shown as errors. The UI never substitutes a made-up reaction.
@@ -93,6 +100,8 @@ The quick buttons send a fixed player line through the same `POST /api/act`:
 **Decision:** Three.js comes straight from jsDelivr through an `<script type="importmap">` in `index.html`, and `scene.js` is a plain ES module that does `import * as THREE from "three"`. There is no bundler, no `package.json` and no `node_modules`.
 
 **Why:** this is a hackathon page that has to ship today and be served as static files by the FastAPI app. A bundler would add an install step, a build step and a second thing that can break on demo day, for one dependency. The import map gives the same bare `three` imports a bundler would, so moving to one later means deleting the map and nothing else.
+
+`people.js` is a second module of our own, served from this origin, so it needs nothing from the import map or the CSP.
 
 **What it costs, and what covers it:**
 
