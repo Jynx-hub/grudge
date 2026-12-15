@@ -23,6 +23,8 @@ for path in (source, target):
         sys.exit(f"serve: {path} is outside {root}; refusing")
 ```
 
+**Applied** on branch `snyk-report` (Dec 15, ~3:00 PM PT), as written above. Tested locally: a path outside the folder is refused with nothing created, and a seed inside it still works. **Rescan still to do:** Snyk Code is not enabled on the `jynx-hub` org, so run it from Sailaxman's login (`snyk code test`, expect 0).
+
 Then rescan. If Snyk still flags the lines, ignore them with this reason: "Local operator-run CLI; paths limited to the project folder."
 
 All 17 are in packages pulled in by `cognee==1.6.13` (httpx is also used by `mcp`). None is in a package we wrote.

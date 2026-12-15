@@ -40,7 +40,7 @@
 - **Pitch wording:** until the fix lands and a rescan shows 0, say "2 low-severity findings in a local setup script". Never say "no vulnerabilities".
 
 ### Snyk steps left
-1. **Rescan after Steven applies the `serve_seed.py` fix:**
+1. **Rescan after Steven applies the `serve_seed.py` fix** (applied on `snyk-report`, Dec 15 ~3:00 PM PT; rescan from Sailaxman's Snyk login, since Snyk Code is off on the `jynx-hub` org):
    ```bash
    git checkout main && git pull
    snyk code test                       # expect 0; if still flagged, ignore those 2 lines in Snyk with the reason in the report

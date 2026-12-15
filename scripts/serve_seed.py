@@ -2,6 +2,9 @@
 
     ../.venv/bin/python scripts/serve_seed.py <loaded store> <new store>
 
+Both stores must sit inside the folder that holds the repo, ../.venv and
+../grudge-live; any other path is refused.
+
 Cognee records absolute paths in a store's metadata: where each record's raw
 file is, and where each dataset's vector database is. A plain copy would go on
 reading and writing the original's vectors, and a forget would delete the
@@ -83,6 +86,10 @@ if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     source, target = (Path(argument).resolve() for argument in sys.argv[1:])
+    root = Path(__file__).resolve().parents[2]  # holds the repo, .venv/, grudge-live/
+    for path in (source, target):
+        if not path.is_relative_to(root):
+            sys.exit(f"serve: {path} is outside {root}; refusing")
     try:
         seed(source, target)
     except (RuntimeError, OSError, sqlite3.Error) as error:
