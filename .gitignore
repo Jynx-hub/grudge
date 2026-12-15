@@ -17,3 +17,5 @@ node_modules/
 *.plist
 .grudge_tuning.json
 .grudge_tuning.json.part
+.grudge_purse.json
+.grudge_purse.json.part

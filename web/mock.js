@@ -21,7 +21,11 @@
     { name: "Hilda", role: "guard captain", emoji: "🛡️", wares: [] },
     { name: "Wenna", role: "herbalist", emoji: "🌿", wares: [{ item: "healing salve", base_price: 4 }, { item: "amnesia potion", base_price: 15 }] },
     { name: "Aldous", role: "town historian", emoji: "📜", wares: [] },
+    { name: "Pip", role: "baker's errand boy", emoji: "🧺", wares: [], townsfolk: true },
+    { name: "Tamsin", role: "washerwoman", emoji: "🧼", wares: [], townsfolk: true },
+    { name: "Fen", role: "old fisherman", emoji: "🎣", wares: [], townsfolk: true },
   ];
+  const START_COINS = 30;
 
   // spread = how much of a grudge travels along the tie (0 = they do not talk).
   const TIES = [
@@ -30,6 +34,9 @@
     { a: "Hilda", b: "Oswin", label: "shares news with", bond: "drinking companion", spread: 0.5 },
     { a: "Bram", b: "Hilda", label: "rival of", bond: "rival", spread: 0 },
     { a: "Wenna", b: "Aldous", label: "niece of", bond: "kin", spread: 0.5 },
+    { a: "Pip", b: "Mara", label: "apprentice of", bond: "apprentice", spread: 1 },
+    { a: "Tamsin", b: "Wenna", label: "close friend of", bond: "close friend", spread: 0.5 },
+    { a: "Fen", b: "Hilda", label: "father of", bond: "father", spread: 1 },
   ];
 
   const SEED_EVENTS = [
@@ -60,8 +67,10 @@
     let events;
     let lastHighlight;
     let counter;
+    let purse;
 
     function reset() {
+      purse = { coins: START_COINS, satchel: {} };
       grudge = Object.fromEntries(CAST.map((c) => [c.name, 0]));
       counter = 0;
       lastHighlight = [];
@@ -207,6 +216,10 @@
       return "stored";
     }
 
+    function playerView() {
+      return { coins: purse.coins, satchel: Object.entries(purse.satchel).map(([item, count]) => ({ item, count })) };
+    }
+
     reset();
 
     return {
@@ -235,14 +248,52 @@
         };
       },
 
+      async buy(character, item) {
+        await wait(ACT_DELAY_MS);
+        const who = CAST.find((c) => c.name === character);
+        const ware = who && who.wares.find((w) => w.item === item);
+        if (!ware) throw new Error(`${TAG} ${character} does not sell that.`);
+        const { price_multiplier, refuse } = standing(character);
+        const price = Math.floor(ware.base_price * price_multiplier + 0.5);
+        let sold = false;
+        let reason = "refused";
+        if (!refuse) {
+          sold = price <= purse.coins;
+          reason = sold ? "sold" : "short";
+          if (sold) {
+            purse.coins -= price;
+            purse.satchel[item] = (purse.satchel[item] || 0) + 1;
+          }
+        }
+        const line = refuse
+          ? `I'm not selling you anything.`
+          : price_multiplier > 1
+            ? `One ${item}. It costs more for the likes of you.`
+            : `One ${item}, fresh as you like.`;
+        return {
+          decision: { price_multiplier, refuse, line: `${TAG} ${line}`, memories_used: [] },
+          sale: { item, base_price: ware.base_price, price, sold, reason },
+          player: playerView(),
+        };
+      },
+
       async state() {
         await wait(READ_DELAY_MS);
         return {
           characters: CAST.map((c) => {
             const s = standing(c.name);
-            return { name: c.name, role: c.role, emoji: c.emoji, price_multiplier: s.price_multiplier, mood: s.mood, wares: c.wares };
+            return {
+              name: c.name,
+              role: c.role,
+              emoji: c.emoji,
+              price_multiplier: s.price_multiplier,
+              mood: s.mood,
+              wares: c.wares,
+              townsfolk: Boolean(c.townsfolk),
+            };
           }),
           events: events.map((ev) => ({ id: ev.id, text: ev.text, status: statusOf(ev) })),
+          player: playerView(),
         };
       },
 

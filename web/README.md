@@ -30,6 +30,8 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 - **A town, not a row of stalls.** A cobbled plaza round the well, one open-fronted shop per character in `/api/state` (in that order, on an arc along the north side), houses behind and beside them, a road in from the south gate, lamps and a fence. The streets depend on how many shops there are, never on whose they are.
 - **People in the buildings.** Each shopkeeper is a low-poly figure standing behind their own counter. Over the roof is the shop's sign: the character's emoji in a **mood ring** (calm green, wary amber, hostile red, banned grey with an X), a name plate, and a **price tag** with the current multiplier. Walk up to a shop and its roof fades so you can see inside. You can step in through the doorway beside the counter.
 - **You.** The figure with the gold ring at its feet is the player. **WASD or the arrow keys** walk, Shift runs, and the camera rides behind. Keys steer relative to the camera. Walls, counters, the well and the fence stop you. Drag to orbit, scroll to zoom.
+- **Townsfolk.** Characters listed under `## Townsfolk` in the lore (`townsfolk: true` in `/api/state`) keep no shop. They stand about the square with their sign over their head, wander it now and then, and are talked to exactly like a keeper. Their ties to the keepers come from the graph like everyone else's.
+- **Buying.** Facing a keeper with wares, the chat box lists their shelf with an estimated price (base × their last multiplier). **Buy** calls `POST /api/buy`: a fresh Cognee recall decides whether they sell and at what multiplier, and the server takes whole coins from the purse (`grudge/purse.py`, a JSON file that survives a restart; reset gives a newcomer's 30 coins back). Coins are in the top bar, the satchel under the shelf, and the sale under the keeper's line.
 - **Talking.** Walk up to a villager and they become the one you are facing, the same selection a roster chip makes. They turn to you, or turn their back if their mood is `banned`. The chat box is hidden while you walk around: **E** opens it, and **Esc** or a walking key closes it and hands the keyboard back to walking. A click on a shop or a roster chip walks you there. The quick buttons work from anywhere: you walk over while the villager thinks. The line they answer with shows in a bubble over their head as well as in the reaction card.
 - **Villagers calling on each other.** Every so often a keeper walks round their counter and over to another's shop, and a bubble shows the tie between the two. Only pairs that `/api/graph` joins with an edge do this, and the bubble is that edge's label (`cousin of`). With an empty graph nobody visits anybody. Off under `prefers-reduced-motion`.
 - **Gossip:** when a reaction comes back, the camera frames the path, glowing particles travel along an arc from the character the memory came from to the character who reacted, and the arc is labelled with the tie between them, for example `cousin of`. The one who told then walks over to the one who was told. The arc stays, with a slow stream along it, until the next action. A reaction that used only its own memories gets a spiral around that character's sign instead.
@@ -70,8 +72,11 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 ```
 POST /api/act    {character, action}
               -> {decision: {price_multiplier, refuse, line, memories_used: [str]}, event_id}
-GET  /api/state -> {characters: [{name, role, emoji, price_multiplier, mood}],
-                    events: [{id, text, status}]}
+POST /api/buy    {character, item}
+              -> {decision, sale: {item, base_price, price, sold, reason: "sold"|"short"|"refused"},
+                  player: {coins, satchel: [{item, count}]}}
+GET  /api/state -> {characters: [{name, role, emoji, wares, townsfolk, price_multiplier, mood}],
+                    events: [{id, text, status}], player: {coins, satchel: [{item, count}]}}
 GET  /api/graph -> {nodes: [{id, label, type}], edges: [{source, target, label}],
                     highlight: [node ids]}
 POST /api/reset

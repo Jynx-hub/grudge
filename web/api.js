@@ -2,7 +2,9 @@
 // shown in the UI comes back from these calls; nothing is decided in the browser.
 //
 //   POST /api/act   {character, action} -> {decision:{price_multiplier, refuse, line, memories_used}, event_id}
-//   GET  /api/state -> {characters:[{name, role, emoji, price_multiplier, mood}], events:[{id, text, status}]}
+//   POST /api/buy   {character, item} -> {decision, sale:{item, base_price, price, sold, reason}, player}
+//   GET  /api/state -> {characters:[{name, role, emoji, price_multiplier, mood, wares, townsfolk}],
+//                       events:[{id, text, status}], player:{coins, satchel:[{item, count}]}}
 //   GET  /api/graph -> {nodes:[{id, label, type}], edges:[{source, target, label}], highlight:[node ids]}
 //   POST /api/reset
 //   POST /api/aldous {question} -> {answer, checkpoint_id, sources:[str]}
@@ -18,7 +20,7 @@
   const params = new URLSearchParams(window.location.search);
   const mockParam = params.get("mock");
 
-  const TIMEOUT_MS = { state: 15000, graph: 20000, act: 90000, reset: 180000, aldous: 120000, probe: 4000 };
+  const TIMEOUT_MS = { state: 15000, graph: 20000, act: 90000, buy: 90000, reset: 180000, aldous: 120000, probe: 4000 };
 
   // Statuses a plain static file server answers with when there is no backend behind /api.
   const NO_BACKEND_STATUSES = new Set([404, 405, 501]);
@@ -97,6 +99,9 @@
     return {
       act(character, action) {
         return request("POST", "/api/act", { character, action }, TIMEOUT_MS.act);
+      },
+      buy(character, item) {
+        return request("POST", "/api/buy", { character, item }, TIMEOUT_MS.buy);
       },
       async state(opts) {
         const data = await request("GET", "/api/state", null, (opts && opts.timeoutMs) || TIMEOUT_MS.state);

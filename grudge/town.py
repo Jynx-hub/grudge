@@ -22,10 +22,11 @@ _PRICE = re.compile(r"\s(?P<price>\d+(?:\.\d+)?)\s+coins?\b")
 
 
 def cast(path: Path = LORE) -> list[dict]:
-    """Every character in the lore file: [{name, role, emoji, wares}], in the file's order.
+    """Every character in the lore file: [{name, role, emoji, wares, townsfolk}], in the file's order.
 
     wares is the shop's price list as the lore gives it, [{item, base_price}];
-    empty for a character who sells nothing.
+    empty for a character who sells nothing. townsfolk is true for someone listed
+    under "Townsfolk": they keep no shop and wander the square instead.
     """
     return cast_from_text(path.read_text(encoding="utf-8"))
 
@@ -56,16 +57,16 @@ def sections(text: str) -> dict[str, str]:
 
 def cast_from_text(text: str) -> list[dict]:
     """cast() for lore held in a string, so a world can be read before it is a file here."""
-    people: list[dict[str, str]] = []
+    people: list[dict] = []
     symbols: dict[str, str] = {}
     shops: dict[str, list[dict]] = {}
     section = ""
     for line in text.splitlines():
         if line.startswith("## "):
             section = line[3:].strip()
-        elif section == "Characters" and (match := _ENTRY.match(line)):
+        elif section in ("Characters", "Townsfolk") and (match := _ENTRY.match(line)):
             role = match["role"].strip().removeprefix("the ")
-            people.append({"name": match["name"].strip(), "role": role})
+            people.append({"name": match["name"].strip(), "role": role, "townsfolk": section == "Townsfolk"})
         elif section == "Town map symbols" and (match := _SYMBOL.match(line)):
             symbols[match["name"].strip()] = match["emoji"]
         elif section == "Shops and base prices" and (match := _SHOP.match(line)):
