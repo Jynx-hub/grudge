@@ -20,8 +20,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
+from grudge import safe_paths
+
 REPO = Path(__file__).resolve().parent.parent
-FILE = Path(os.environ.get("GRUDGE_TUNING") or REPO / ".grudge_tuning.json")
+FILE = safe_paths.confine(os.environ.get("GRUDGE_TUNING") or REPO / ".grudge_tuning.json", "GRUDGE_TUNING")
 SECTION = "Gossip rules"  # the lore section a Tuning rewrites
 _saving = threading.Lock()  # the API saves from a thread pool, one knob move after another
 

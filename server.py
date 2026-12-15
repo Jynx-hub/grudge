@@ -67,7 +67,7 @@ def _character(name: str) -> str:
 def _mood(decision: grudge.Decision | None) -> str:
     """A display label for a decision. Bands on the decided price; nothing per character."""
     if decision is None:
-        return "unknown"  # nobody has asked this character yet
+        return "neutral"  # nobody has asked this character yet
     if decision.refuse:
         return "banned"
     if decision.price_multiplier >= 1.5:
@@ -109,11 +109,13 @@ def _track(text: str, witness: str | None = None, recorded: str | None = None) -
     return entry
 
 
-def _follow(entry: dict, start, who_knows=lambda result: []) -> None:
+def _follow(entry: dict, start, who_knows=lambda result: [], improves: str | None = None) -> None:
     """Run a background SDK call for an event, keeping its status current.
 
     start(on_status) returns the SDK's Future. Once the event is stored, the
     characters it reached are asked again, so their standing reflects it.
+    improves names the character the call runs cognee.improve() for; the event
+    lists them as "improved" once that has run, whether or not they held a grudge.
     """
 
     def on_status(status: str) -> None:
@@ -123,6 +125,8 @@ def _follow(entry: dict, start, who_knows=lambda result: []) -> None:
         if future.cancelled() or future.exception():
             entry["status"] = "failed"
             return
+        if improves:  # set before the status, so a page never sees "stored" without it
+            entry["improved"] = improves
         entry["status"] = "stored"
         if game == _game:
             _ask_in_background(who_knows(future.result()))
@@ -253,13 +257,13 @@ def _perform(name: str, action: str) -> tuple[grudge.Decision, str | None]:
     if kind == "apologize":
         words = words or "I am sorry for what I did. It was wrong of me."
         entry = _track(f"The player apologized to {name}: {words}", name, words)
-        _follow(entry, lambda status: grudge.apologize(name, words, status), everyone)
+        _follow(entry, lambda status: grudge.apologize(name, words, status), everyone, improves=name)
         return _ask(name, f'The player apologizes to you, saying: "{words}"', early), entry["id"]
 
     if kind == "favor":
         words = words or f"I helped {name} with a day's work and asked for nothing in return."
         entry = _track(f"The player did {name} a favor: {words}", name, words)
-        _follow(entry, lambda status: grudge.favor(name, words, status), everyone)
+        _follow(entry, lambda status: grudge.favor(name, words, status), everyone, improves=name)
         return _ask(name, f'The player does you a favor: "{words}"', early), entry["id"]
 
     if kind == "insult":

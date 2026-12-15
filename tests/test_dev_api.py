@@ -164,8 +164,13 @@ def test_world_preview_reads_any_lore_file():
 def test_the_game_api_is_unchanged():
     state = client.get("/api/state").json()
     assert [person["name"] for person in state["characters"]] == [person["name"] for person in town.cast()]
-    assert all(person["mood"] == "unknown" and person["price_multiplier"] == 1.0 for person in state["characters"])
-    assert set(state["characters"][0]) == {"name", "role", "emoji", "wares", "townsfolk", "price_multiplier", "mood"}
+    assert all(person["mood"] == "neutral" and person["price_multiplier"] == 1.0 for person in state["characters"])
+    # line and refuse came with the wanted level: None until a character has been asked.
+    assert set(state["characters"][0]) == {
+        "name", "role", "emoji", "wares", "townsfolk", "price_multiplier", "mood", "line", "refuse",
+    }
+    assert all(person["line"] is None and person["refuse"] is None for person in state["characters"])
+    assert state["wanted"] == {"stars": 0, "holders": []}
     assert state["player"] == {"coins": 30, "satchel": []}
 
 

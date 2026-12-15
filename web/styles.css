@@ -345,14 +345,14 @@ a:hover {
   min-width: 0;
 }
 
-/* The reaction card takes the whole column until the chat box opens under it. */
+/* The reaction card sizes to what it says; the town shows through below it. */
 .col-left {
   display: flex;
   flex-direction: column;
 }
 
 .col-left .response {
-  flex: 1 1 0;
+  flex: 0 1 auto;
 }
 
 .col-left .action {
@@ -578,6 +578,56 @@ body:not(.has-3d) .stage-hint {
 .chip-banned .chip-emoji {
   filter: grayscale(0.9);
   opacity: 0.7;
+}
+
+.has-3d .roster .chip {
+  flex: 0 1 10.5rem;
+}
+
+.roster .chip-everyone {
+  flex: 0 0 auto;
+  justify-content: center;
+  margin-left: auto;
+  padding: 0.3rem 0.8rem;
+  color: var(--ink-dim);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.roster .town-empty {
+  padding: 0.5rem 0.8rem;
+  text-align: left;
+}
+
+.everyone {
+  width: min(40rem, calc(100vw - 2rem));
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, rgba(40, 29, 21, 0.98), rgba(34, 25, 18, 0.98) 38%);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+}
+
+.everyone::backdrop {
+  background: rgba(10, 7, 5, 0.55);
+}
+
+.everyone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+}
+
+.everyone-head h2 {
+  margin: 0;
+}
+
+.everyone-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.45rem;
 }
 
 .chip.is-thinking {
@@ -1059,8 +1109,8 @@ body:not(.has-3d) .stage-hint {
 }
 
 .resp-line {
-  flex: 1 1 auto;
-  min-height: 3.6rem;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 0.1rem 0.3rem 0.1rem 0.9rem;
   border-left: 0.2rem solid var(--gold);
@@ -1261,6 +1311,7 @@ body:not(.has-3d) .stage-hint {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
+  padding: 1.2rem 0;
   text-align: center;
 }
 
@@ -1551,6 +1602,18 @@ body:not(.has-3d) .stage-hint {
   overflow-wrap: anywhere;
 }
 
+.log-improved,
+.resp-improved {
+  color: var(--calm);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.log-improved {
+  margin-top: 0.25rem;
+}
+
 .log-empty {
   padding: 2rem 0.5rem;
   color: var(--ink-mute);
@@ -1715,6 +1778,79 @@ body:not(.has-3d) .stage-hint {
 .shop-buy {
   padding: 0.2rem 0.75rem;
   font-size: 0.9rem;
+}
+
+.backpack-count:not(:empty) {
+  margin-left: 0.25rem;
+  padding: 0 0.4rem;
+  border-radius: 1rem;
+  background: var(--gold);
+  color: #201405;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-toggle.is-open {
+  border-color: var(--glow);
+  background: rgba(255, 210, 122, 0.16);
+  color: var(--ink);
+}
+
+.backpack {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 17rem;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, rgba(40, 29, 21, 0.98), rgba(34, 25, 18, 0.98) 38%);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+}
+
+.backpack h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.backpack h2 .h2-note {
+  display: block;
+  margin-top: 0.1rem;
+}
+
+.backpack-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backpack-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.95rem;
+}
+
+.backpack-row:first-child {
+  border-top: 0;
+}
+
+.backpack-qty {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.backpack-empty {
+  color: var(--ink-mute);
+  font-size: 0.88rem;
+  font-style: italic;
 }
 
 .satchel {

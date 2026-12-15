@@ -1,0 +1,143 @@
+# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.
+# Every entry below is a transitive dependency of cognee==1.6.13 with no fix we can
+# install. Each is explained in SECURITY.md and expires on 2027-01-15, so it gets
+# looked at again. "Probed run" = the instrumented server run described there.
+version: v1.25.0
+ignore:
+  SNYK-PYTHON-ORJSON-24169316:
+    - '*':
+        reason: >-
+          No fixed version (latest 3.13.0 is affected); transitive via cognee -> dlt.
+          Needs orjson.dumps() on a NumPy float64 array; the probed run made 0 orjson calls,
+          and Grudge only stores plain text. Server binds 127.0.0.1.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-ORJSON-24223713:
+    - '*':
+        reason: >-
+          No fixed version (latest 3.13.0 is affected); transitive via cognee -> dlt.
+          Needs orjson.dumps() on a mixed string/number list; the probed run made 0 orjson
+          calls, and Grudge only stores plain text. Server binds 127.0.0.1.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-ORJSON-24337611:
+    - '*':
+        reason: >-
+          No fixed version (latest 3.13.0 is affected); transitive via cognee -> dlt.
+          Needs attacker JSON passed to orjson.loads(); the probed run made 0 orjson calls,
+          and no Grudge route parses JSON with orjson. Server binds 127.0.0.1.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-ORJSON-24337644:
+    - '*':
+        reason: >-
+          No fixed version (latest 3.13.0 is affected); transitive via cognee -> dlt.
+          Needs orjson.loads() on a released memoryview; the probed run made 0 orjson calls.
+          Server binds 127.0.0.1.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LITELLM-20257373:
+    - '*':
+        reason: >-
+          No fixed version (latest 1.113.5 is affected); transitive via cognee. In the
+          LiteLLM Proxy server's JWT login only. Grudge uses litellm as a client library
+          and never starts the proxy (litellm.proxy.proxy_server not imported in the probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LITELLM-20840174:
+    - '*':
+        reason: >-
+          No fixed version (latest 1.113.5 is affected); transitive via cognee. In the
+          LiteLLM Proxy server's model management endpoints only. Grudge uses litellm as a
+          client library and never starts the proxy (proxy_server not imported in the probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LITELLM-17391451:
+    - '*':
+        reason: >-
+          No fixed version (latest 1.113.5 is affected); transitive via cognee. In the
+          LiteLLM Proxy server's authenticate_user only. Grudge uses litellm as a client
+          library and never starts the proxy (proxy_server not imported in the probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LITELLM-17393717:
+    - '*':
+        reason: >-
+          No fixed version (latest 1.113.5 is affected); transitive via cognee. In the
+          LiteLLM Proxy server's /sso/debug endpoints only. Grudge uses litellm as a client
+          library and never starts the proxy (proxy_server not imported in the probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LITELLM-17393719:
+    - '*':
+        reason: >-
+          No fixed version (latest 1.113.5 is affected); transitive via cognee. In the
+          LiteLLM Proxy server's OpenID SSO flow only. Grudge uses litellm as a client
+          library and never starts the proxy (proxy_server not imported in the probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LITELLM-17391455:
+    - '*':
+        reason: >-
+          No fixed version (latest 1.113.5 is affected); transitive via cognee. In the
+          LiteLLM Proxy server's M2M JWT handler only. Grudge uses litellm as a client
+          library and never starts the proxy (proxy_server not imported in the probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-HTTPX-23352778:
+    - '*':
+        reason: >-
+          No fixed version (latest 0.29.0 is affected); transitive via cognee -> litellm and
+          mcp. Reachable only as a client: a hostile or impersonated LLM provider endpoint
+          could exhaust this local process's memory with a compressed response. No data exposure.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-HTTPX-23352826:
+    - '*':
+        reason: >-
+          No fixed version (latest 0.29.0 is affected); transitive via cognee -> litellm and
+          mcp. Reachable only as a client: a hostile or impersonated LLM provider endpoint
+          could exhaust this local process's CPU or memory with stacked encodings. No data exposure.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-GUNICORN-22743256:
+    - '*':
+        reason: >-
+          Fixed in 27.0.0, but cognee 1.6.13 requires gunicorn<24, so pip cannot resolve the
+          fix (ResolutionImpossible). Not reachable: Grudge is served by uvicorn on 127.0.0.1
+          and gunicorn is never imported (probed run).
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-PYYAML-23352466:
+    - '*':
+        reason: >-
+          No fixed version (latest 6.0.5 is affected); transitive via cognee. Needs attacker
+          YAML passed to a loader; Grudge parses no YAML, and cognee's two safe_load callers
+          (skill parser, Obsidian connector) are features Grudge does not use.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-LOGURU-22132235:
+    - '*':
+        reason: >-
+          No fixed version (0.8.0 is affected too, and fastembed requires <0.8); transitive
+          via cognee -> fastembed. loguru was never imported in the probed run: embeddings
+          come from the LLM provider's API, not fastembed.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-PILLOW-23049969:
+    - '*':
+        reason: >-
+          No fixed version (latest 13.0.0 is affected); transitive via cognee -> fastembed.
+          Needs a crafted TIFF run through ImageMath; Grudge handles no images and
+          PIL.ImageMath was never imported in the probed run.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+  SNYK-PYTHON-SETUPTOOLS-23787324:
+    - '*':
+        reason: >-
+          No fixed version (latest 84.2.1 is affected); transitive via cognee -> dlt.
+          Build-time only (package exclude patterns); Grudge builds no packages and
+          setuptools was never imported in the probed run.
+        expires: 2027-01-15T00:00:00.000Z
+        created: 2026-12-15T23:17:00.000Z
+patch: {}

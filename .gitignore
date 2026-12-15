@@ -19,3 +19,5 @@ node_modules/
 .grudge_tuning.json.part
 .grudge_purse.json
 .grudge_purse.json.part
+# the isolated venv for dependency-fix work
+.venv-depfix/
