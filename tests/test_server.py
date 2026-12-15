@@ -169,7 +169,7 @@ def test_server(reuse: bool = False) -> None:
         print(f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges, highlight {path}")
         assert path == ["mara", "bram"], f"the gossip path should run Mara -> Bram, got {path}"
 
-        # Amends reach cognee.improve() through the API: the event says whose grudge it softened.
+        # Amends reach cognee.improve() through the API: the event names who improve ran for.
         sorry = server.call("POST", "/api/act", {"character": "Mara", "action": "apologize: " + APOLOGY})
         assert sorry["event_id"], "an apology is remembered, so it has an event id"
 

@@ -97,8 +97,8 @@ def _follow(entry: dict, start, who_knows=lambda result: [], improves: str | Non
 
     start(on_status) returns the SDK's Future. Once the event is stored, the
     characters it reached are asked again, so their standing reflects it.
-    improves names the character whose grudge the call softens through
-    cognee.improve(); the event lists them as "improved" once that has run.
+    improves names the character the call runs cognee.improve() for; the event
+    lists them as "improved" once that has run, whether or not they held a grudge.
     """
 
     def on_status(status: str) -> None:

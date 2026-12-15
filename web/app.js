@@ -557,9 +557,10 @@
   // ---------- memory log ----------
 
   // The backend sets `improved` on an apology or favor once cognee.improve() has
-  // lowered the feedback weights the character's grudge rests on.
+  // run for that character. The note says only that: a favor can come before any
+  // grudge exists, so it does not claim that one was softened.
   function improvedNote(ev) {
-    return `${ev.improved}'s grudge softened (Cognee improve)`;
+    return `Cognee improve ran on ${ev.improved}'s memory of you`;
   }
 
   function renderLog() {
