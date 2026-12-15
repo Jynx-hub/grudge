@@ -1,0 +1,60 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XYN07RES4XR1BWT5AW0441",
+  "session_id": "a9f95ed1-035d-4b84-a0d2-1b1d631d6649",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T22:54:56.721888Z",
+  "branch": "ShopTownsfolk",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".gitignore",
+    "data/town_lore.md",
+    "grudge/purse.py",
+    "grudge/town.py",
+    "server.py",
+    "tests/test_dev_api.py",
+    "web/README.md",
+    "web/api.js",
+    "web/app.js",
+    "web/index.html",
+    "web/mock.js",
+    "web/scene.js",
+    "web/styles.css"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "0833af857d3d",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 3516,
+    "cache_read_tokens": 569573,
+    "output_tokens": 1310,
+    "api_call_count": 3
+  },
+  "session_token_usage": {
+    "input_tokens": 100,
+    "cache_creation_tokens": 170761,
+    "cache_read_tokens": 7243425,
+    "output_tokens": 36428,
+    "api_call_count": 50
+  },
+  "redaction": {
+    "replacements": 2,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}

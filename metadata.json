@@ -3,10 +3,11 @@
   "checkpoint_id": "01M9XYN07RES4XR1BWT5AW0441",
   "strategy": "manual-commit",
   "branch": "ShopTownsfolk",
-  "checkpoints_count": 6,
+  "checkpoints_count": 7,
   "files_touched": [
     ".gitignore",
     "data/town_lore.md",
+    "grudge/purse.py",
     "grudge/town.py",
     "server.py",
     "tests/test_dev_api.py",
@@ -39,24 +40,31 @@
       "compact_transcript": "/2/transcript.jsonl",
       "content_hash": "/2/content_hash.txt",
       "prompt": "/2/prompt.txt"
+    },
+    {
+      "metadata": "/3/metadata.json",
+      "transcript": "/3/full.jsonl",
+      "compact_transcript": "/3/transcript.jsonl",
+      "content_hash": "/3/content_hash.txt",
+      "prompt": "/3/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 38,
-    "cache_creation_tokens": 125635,
-    "cache_read_tokens": 1394436,
-    "output_tokens": 6150,
-    "api_call_count": 19
+    "input_tokens": 44,
+    "cache_creation_tokens": 129151,
+    "cache_read_tokens": 1964009,
+    "output_tokens": 7460,
+    "api_call_count": 22
   },
   "redaction": {
-    "replacements": 2,
+    "replacements": 4,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 2,
+      "entropy": 4,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
