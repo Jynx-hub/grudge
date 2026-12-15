@@ -612,6 +612,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
         guest: null, // the shop whose keeper is calling on this one
         until: 0,
         away: Infinity, // distance to the player, refreshed every frame
+        pondering: false, // the bubble holds "…" while their answer is on its way
         sayUntil: 0,
         talkUntil: 0,
         head: new THREE.Vector3(),
@@ -1043,6 +1044,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     const line = String(text);
     p.say.who.textContent = who;
     p.say.text.textContent = line.length > 150 ? `${line.slice(0, 149)}…` : line;
+    p.pondering = false;
     p.sayUntil = now + ms;
     p.talkUntil = Math.max(p.talkUntil, now + Math.min(ms, 4000));
   }
@@ -1712,7 +1714,20 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       const next = key(name);
       if (next && next !== thinking) player.talkUntil = performance.now() + 1600; // the player has just spoken
       thinking = next;
-      for (const shop of shopList) shop.tag.classList.toggle("is-thinking", key(shop.name) === thinking);
+      for (const shop of shopList) {
+        const p = shop.person;
+        const isThinking = key(shop.name) === thinking;
+        shop.tag.classList.toggle("is-thinking", isThinking);
+        // Up close the shop's sign is out of view, so the wait also shows over the villager's head.
+        if (isThinking && !p.pondering) {
+          speak(shop, shop.name, "…", 180000);
+          p.talkUntil = 0;
+          p.pondering = true;
+        } else if (!isThinking && p.pondering) {
+          p.pondering = false;
+          p.sayUntil = 0;
+        }
+      }
     },
 
     // list: [{a, b, label}], every pair of townsfolk the graph joins with an edge. Only these call on each other.
@@ -1725,7 +1740,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       for (const shop of shopList) {
         if (name && key(shop.name) !== key(name)) continue;
         if (name && text) speak(shop, shop.name, text, SAY_MS);
-        else shop.person.sayUntil = 0;
+        else if (!shop.person.pondering) shop.person.sayUntil = 0; // the "…" of a villager still thinking stays
       }
     },
 
