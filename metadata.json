@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XW98FCHV43X4X9CRW23QD8",
+  "strategy": "manual-commit",
+  "branch": "Better3D",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "web/scene.js"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 10940,
+    "cache_read_tokens": 2043830,
+    "output_tokens": 5342,
+    "api_call_count": 6,
+    "subagent_tokens": {
+      "input_tokens": 8,
+      "cache_creation_tokens": 118342,
+      "cache_read_tokens": 231940,
+      "output_tokens": 1134,
+      "api_call_count": 4
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 4,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 4,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
