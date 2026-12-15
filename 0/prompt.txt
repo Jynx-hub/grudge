@@ -1,0 +1,10 @@
+Work only in this worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-PotionFix, branch PotionFix, based on main 300f9e2). Never print or read .env, and put no secrets in code, logs or commits.
+
+Bug: the amnesia potion button in web/app.js (line ~28) is { id: "potion", icon: "🧪", label: "Drink amnesia potion", target: "Wenna", say: "I buy the amnesia potion from Wenna and drink it." }. That makes the PLAYER drink it, so no villager forgets. The server's real amnesia action is {character: <selected villager>, action: "amnesia"}, and it makes only that villager forget (Bram goes back to 1.0x, while Mara keeps her grudge).
+
+Fix:
+1. Make the potion button give the potion to the currently selected villager. Remove target:"Wenna", send say/action "amnesia" exactly as the typed `amnesia` command does, and relabel it "Give amnesia potion". Check how the action buttons and the typed path build the request in app.js and api.js, and make the button go through the same path. If no villager is selected, show a short hint instead of sending.
+2. Check mock.js handles it the same way, and look for any other copy of the old string with `rg -n "Wenna|amnesia" web`.
+3. Run `node --check` on the changed JS. If the server can be started on a spare port (8010) with the test store, without touching port 8000 or the live store, do a quick request to confirm the action; otherwise skip that.
+4. Commit with a clear message. Then merge into main: `git -C ../grudge-merge pull --ff-only origin main && git -C ../grudge-merge merge --no-edit PotionFix && git -C ../grudge-merge push origin main`. If the push is rejected, pull and retry once.
+5. Run `touch ../.done-potion`, then print a 3-line summary.
