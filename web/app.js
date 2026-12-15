@@ -774,11 +774,12 @@
     }, POLL_MS);
   }
 
-  async function act(character, action) {
+  // typed: the words came from the chat box, which gets the keyboard back for the next line.
+  // A quick button leaves the keyboard with walking.
+  async function act(character, action, typed = false) {
     const text = String(action || "").trim();
     if (S.busy || !character || !text) return;
 
-    const typed = document.activeElement === $("action-text");
     S.busy = true;
     S.selected = character;
     S.turn = { character, action: text, status: "thinking", startedAt: Date.now() };
@@ -811,7 +812,7 @@
     renderTown();
     renderAction();
     renderResponse();
-    if (typed) $("action-text").focus(); // a quick button leaves the keyboard with walking
+    if (typed && !(town3d && town3d.steering())) $("action-text").focus(); // not if they have walked off meanwhile
     await refresh({ graph: true });
     pollCount = 0;
     schedulePoll();
@@ -865,12 +866,12 @@
   function wire() {
     $("action-form").addEventListener("submit", (ev) => {
       ev.preventDefault();
-      act(S.selected, $("action-text").value);
+      act(S.selected, $("action-text").value, true);
     });
     $("action-text").addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
         ev.preventDefault();
-        act(S.selected, $("action-text").value);
+        act(S.selected, $("action-text").value, true);
       } else if (ev.key === "Escape") {
         ev.target.blur(); // hands the keyboard back to walking
       }

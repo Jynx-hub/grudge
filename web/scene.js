@@ -807,6 +807,8 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     clearHops();
     setNear(null);
     player.auto = null;
+    chosen = null;
+    courier = null;
     hovered = null;
     for (const shop of shopList) {
       shop.texture.dispose();
@@ -939,6 +941,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
   labelLayer.append(you);
 
   let near = null; // the shop whose keeper the player is standing with
+  let chosen = null; // the one the player picked by name, who is not swapped for someone closer
 
   function setNear(shop) {
     if (shop === near) return;
@@ -952,10 +955,33 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
   const held = { up: false, down: false, left: false, right: false, run: false };
   const MOVE = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right" };
 
+  const down = new Set(); // the walking keys that are physically down
+  const stale = new Set(); // ...and those still down from before a text box took the keyboard
+
+  // Lets go of every walking key. With `swallow`, keys still down are remembered so that their
+  // auto-repeat is dropped instead of being typed into the text box that has just taken focus.
+  function release(swallow) {
+    if (swallow) for (const code of down) stale.add(code);
+    down.clear();
+    for (const name of Object.keys(held)) held[name] = false;
+  }
+
   window.addEventListener("keydown", (ev) => {
-    if (ev.metaKey || ev.ctrlKey || ev.altKey || typing()) return;
+    if (stale.has(ev.code)) {
+      if (ev.repeat) {
+        ev.preventDefault();
+        return;
+      }
+      stale.delete(ev.code); // a fresh press: its keyup was missed
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) {
+      release(false); // macOS sends no keyup for a key let go while Cmd is down, so none may stay held
+      return;
+    }
+    if (typing()) return;
     held.run = ev.shiftKey;
     if (ev.code in MOVE) {
+      down.add(ev.code);
       held[MOVE[ev.code]] = true;
       ev.preventDefault();
       return;
@@ -968,10 +994,17 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
   });
   window.addEventListener("keyup", (ev) => {
     held.run = ev.shiftKey;
-    if (ev.code in MOVE) held[MOVE[ev.code]] = false;
+    stale.delete(ev.code);
+    down.delete(ev.code);
+    // W and the up arrow steer the same way: the direction is let go when neither is down.
+    if (ev.code in MOVE) held[MOVE[ev.code]] = [...down].some((code) => MOVE[code] === MOVE[ev.code]);
+  });
+  window.addEventListener("focusin", () => {
+    if (typing()) release(true);
   });
   window.addEventListener("blur", () => {
-    for (const name of Object.keys(held)) held[name] = false;
+    release(false);
+    stale.clear();
   });
 
   const fwd = new THREE.Vector3();
@@ -1035,6 +1068,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
   let ties = []; // [{a, b, label}] from the graph: the only pairs who call on each other
   let errands = []; // visits the last piece of gossip asks for, in order
+  let courier = null; // whoever is out on one of them now: the next waits for them
   let nextVisit = 0;
 
   // Puts words over a villager's head. `text` is only ever a line the API returned or a tie from the graph.
@@ -1081,11 +1115,20 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
   function stepVisits(now) {
     if (reducedMotion || !shopList.length) return;
+    if (courier) {
+      // One hop at a time: the next teller sets off only once this one has been and said it.
+      if (courier.person.state === "going" || courier.person.state === "chatting") return;
+      courier = null;
+    }
     if (errands.length) {
       const next = errands[0];
-      if (now >= next.at && next.a.person.state === "home") {
+      const ready = next.a.person.state === "home" && next.b.person.state === "home";
+      if (now >= next.at && (ready || now > next.at + 30000)) {
         errands.shift();
-        startVisit(next.a, next.b, next.label);
+        if (next.a.person.state === "home") {
+          startVisit(next.a, next.b, next.label);
+          courier = next.a;
+        }
       }
       return;
     }
@@ -1109,15 +1152,16 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     // Who the player is standing with: whoever they walked up to, for as long as they stay in
     // reach (so a villager dropping by does not take over the conversation), else the closest.
     // A keeper at their own counter wins over someone who is only calling there.
-    let closest = null;
-    let best = NEAR;
+    let keeper = null; // the closest one in reach who is at their own counter
+    let caller = null; // the closest one in reach who is out of their shop
     for (const shop of shopList) {
       const p = shop.person;
       p.away = Math.hypot(p.pos.x - me.x, p.pos.z - me.z);
-      const weighed = p.away + (p.state === "home" ? 0 : 1.2);
-      if (weighed < best) {
-        best = weighed;
-        closest = shop;
+      if (p.away >= NEAR) continue;
+      if (p.state === "home") {
+        if (!keeper || p.away < keeper.person.away) keeper = shop;
+      } else if (!caller || p.away < caller.person.away) {
+        caller = shop;
       }
     }
     const picked = player.auto ? player.auto.shop : null;
@@ -1126,7 +1170,10 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       if (picked.person.away < NEAR) setNear(picked);
       else if (near && near.person.away > NEAR + 0.7) setNear(null);
     } else if (!near || near.person.away > NEAR + 0.7) {
-      setNear(closest);
+      chosen = null;
+      setNear(keeper || caller);
+    } else if (keeper && near !== chosen && near.person.state !== "home") {
+      setNear(keeper); // passed a caller on the way up to the counter: it is the keeper they came for
     }
 
     for (const shop of shopList) {
@@ -1744,13 +1791,19 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       }
     },
 
+    // True while the player is steering with the keys.
+    steering() {
+      return held.up || held.down || held.left || held.right;
+    },
+
     // The player walks over to `name` by themselves, and the camera goes with them.
     walkTo(name) {
       const shop = shops.get(key(name));
       if (!shop) return;
       if (!follow) startFollow(800);
-      if (shop === near) return; // already standing with them
-      player.auto = { shop, until: performance.now() + 12000, slip: 0 };
+      chosen = shop;
+      // Already standing with them: stay, and drop any walk still under way to someone else.
+      player.auto = shop === near ? null : { shop, until: performance.now() + 12000, slip: 0 };
     },
 
     setGossip,
