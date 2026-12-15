@@ -118,7 +118,33 @@ async def _load_town() -> int:
 
 def load_town() -> int:
     """Load both town sources into the graph. Returns the number of past events."""
-    return run(_load_town())
+    events = run(_load_town())
+    load_chronicle()
+    return events
+
+
+# The build's own history (Entire checkpoints). Its own dataset, so its own
+# graph: no villager's recall can reach it, and Aldous's cannot reach the town.
+CHRONICLE = "chronicle"
+
+
+async def _load_chronicle() -> int:
+    async with _write_lock:
+        entries = sorted(DATA.glob("checkpoint_*.md"))
+        for entry in entries:
+            await cognee.add(
+                f"Source: {entry.name}\n\n{entry.read_text(encoding='utf-8')}",
+                dataset_name=CHRONICLE,
+                node_set=[CHRONICLE],
+            )
+        if entries:
+            await cognee.cognify(datasets=[CHRONICLE])
+        return len(entries)
+
+
+def load_chronicle() -> int:
+    """Load the checkpoint entries as a third source. Returns how many were loaded."""
+    return run(_load_chronicle())
 
 
 async def _recall(node_sets: list[str], question: str, response_model=None) -> list:
