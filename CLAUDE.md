@@ -64,5 +64,4 @@ Mara (baker), Bram (blacksmith, Mara's cousin), Oswin (tavern keeper, Mara's fri
 
 ## Don'ts
 - Don't hard-code reactions, prices or relationships.
-- Don't mention Krowe or Humming anywhere.
 - Keep the scope shippable by 4:30 PM.
