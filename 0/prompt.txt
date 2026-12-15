@@ -1,0 +1,12 @@
+Read CLAUDE.md. You're building ONLY the frontend, in web/. Another session is building the Python backend at the same time, so do not create or edit anything outside web/.
+
+Build a single-page web UI for Grudge (plain HTML + vanilla JS + one CSS file, no build step, no game engine):
+- Town view: 6 characters as big emoji cards (Mara 🍞 baker, Bram ⚒️ blacksmith, Oswin 🍺 tavern keeper, Hilda 🛡️ guard captain, Wenna 🌿 herbalist, Aldous 📜 town historian), each showing current price multiplier and mood (calm/wary/hostile/banned).
+- Chat/action box: pick a character, then type what the player says or does (e.g. "your bread is stale garbage"), or use quick buttons Insult / Buy / Apologize / Do a favor / Drink amnesia potion (Wenna).
+- Response area: the character's line, price shown as base x multiplier, a refusal state, and a collapsible "memories used" list. Show a "thinking…" beat because recall takes ~5s.
+- Gossip graph panel: a small force graph (vanilla canvas or d3 from a CDN is fine) of characters and events. When a reaction cites memories, highlight the path between characters (e.g. Mara -> cousin -> Bram) with a glowing animation.
+- "Memory log" sidebar listing remembered events with a pending/cognifying/stored badge.
+- API client in web/api.js calling these endpoints (the backend will implement them later): POST /api/act {character, action} -> {decision:{price_multiplier, refuse, line, memories_used}, event_id}; GET /api/state -> {characters:[{name, role, emoji, price_multiplier, mood}], events:[{id,text,status}]}; GET /api/graph -> {nodes:[{id,label,type}], edges:[{source,target,label}], highlight:[node ids]}; POST /api/reset.
+- Mock mode: if ?mock=1 or the API is unreachable, use web/mock.js with fake responses that clearly say MOCK in the UI, so the UI is demoable standalone. Mock data must stay in mock.js. The real app never hard-codes reactions.
+- Look: cozy dark medieval-town style, readable at projector size, one screen with no scrolling at 1440x900.
+Commit when done with a clear message, plus a README note in web/README.md on how to open it (e.g. python -m http.server in web/, then ?mock=1). Stop after that.

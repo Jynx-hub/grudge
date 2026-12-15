@@ -1,0 +1,100 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XMVVMBGG9GMD628BWNSEH4",
+  "session_id": "ddcdbd37-d5d6-4a13-856e-8b8deb792383",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T20:03:57.788442Z",
+  "branch": "ui",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "web/README.md",
+    "web/api.js",
+    "web/app.js",
+    "web/graph.js",
+    "web/index.html",
+    "web/mock.js",
+    "web/styles.css"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "75641daa9d18",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 172576,
+    "cache_read_tokens": 3736264,
+    "output_tokens": 89542,
+    "api_call_count": 26,
+    "subagent_tokens": {
+      "input_tokens": 6,
+      "cache_creation_tokens": 111367,
+      "cache_read_tokens": 110871,
+      "output_tokens": 6751,
+      "api_call_count": 3
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 172576,
+    "cache_read_tokens": 3736264,
+    "output_tokens": 89542,
+    "api_call_count": 26,
+    "subagent_tokens": {
+      "input_tokens": 6,
+      "cache_creation_tokens": 111367,
+      "cache_read_tokens": 110871,
+      "output_tokens": 6751,
+      "api_call_count": 3
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01BWAfaBhxjhpMFmDnWBMVrh",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "75641daa9d18",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 284,
+        "end": 285,
+        "entry_ids": [
+          "41934fa6-22ed-4d15-bc14-d5c5798c467d"
+        ],
+        "tool_use_id": "toolu_01BWAfaBhxjhpMFmDnWBMVrh"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BWAfaBhxjhpMFmDnWBMVrh"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    }
+  ]
+}
