@@ -26,6 +26,26 @@ make characters   # the cast, read from data/town_lore.md
 
 `action` is either a keyword (`insult`, `buy`, `apologize`, `favor`, `amnesia`, optionally followed by the player's words) or free text, which one small LLM call sorts into the same kinds. With `amnesia` the addressed character drinks; in free text, the character the player names drinks. An event's `status` goes `pending`, `cognifying`, `stored` (or `failed`).
 
+## Always on (macOS)
+
+`make serve-install` keeps Grudge up on http://localhost:8000 as a LaunchAgent, `dev.grudge.server`: launchd starts it at login and starts it again whenever it exits.
+
+```bash
+make serve-install     # set up the live checkout and its store, load the service, check it
+make serve-status      # the service, the port, the live checkout, the store and the log
+make serve-check       # fails unless the service is loaded and /api/state lists the characters
+make serve-logs        # the last lines of ~/Library/Logs/grudge/server.log (FOLLOW=1 keeps reading)
+make serve-refresh     # move the live checkout to the local main and restart the service
+make serve-uninstall   # unload the service and remove its plist
+```
+
+- **Code.** The service runs `../grudge-live`, a git worktree of this repo detached at `main`, which the first install creates. Work in any other checkout does not change what is served until `make serve-refresh` moves the live checkout to the local `main` (no fetch) and restarts the service with `launchctl kickstart -k`. A refresh refuses to run when the live checkout has uncommitted changes or commits that `main` lacks, and while an event is still on its way into the graph.
+- **Store.** `../grudge-live/.cognee_store` belongs to the service alone, and the store is single-writer: do not point `make run`, the MCP server or a test at it while the service is up. An empty one is seeded at install from a copy of `../grudge-merge/.cognee_store`, taken only while no process has that store open. `scripts/serve_seed.py` then points the copy's metadata at the copy. Cognee records absolute paths there (each record's raw file, each dataset's vector database), so a plain `cp -R` of a store goes on writing vectors into the original, and a reset in the copy deletes the original's raw files.
+- **Cost.** The plist sets `GRUDGE_WARM=0`, so starting and restarting make no metered call; a price shows 1.0 until its character is next asked. Playing is metered as always. A store with no loaded town would make the server load one when it starts (~65 s, metered), so the install stops there unless it is run as `GRUDGE_ALLOW_LOAD=1 make serve-install`.
+- **Keys.** None are in the plist, the scripts or the log: the app reads `../.env` itself. The plist is rendered from `scripts/dev.grudge.server.plist.template` into `~/Library/LaunchAgents/`.
+- **Port 8000.** The install first stops a Grudge `uvicorn server:app` left on the port by hand. Anything else on the port is left running and the install stops. While the service is up, run a second server with `PORT=8010 make run`.
+- **Uninstall** leaves the live checkout, its store and the log in place. `git worktree remove --force ../grudge-live` deletes the checkout together with the store.
+
 ## SDK
 
 ```python

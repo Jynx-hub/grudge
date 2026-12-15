@@ -13,3 +13,5 @@ cognee_system/
 cognee_data/
 node_modules/
 .DS_Store
+# a rendered LaunchAgent (the template is scripts/*.plist.template)
+*.plist

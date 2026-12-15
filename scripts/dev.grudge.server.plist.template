@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Grudge as an always-on local server. `make serve-install` fills in the
+  __NAMES__ and writes the result to ~/Library/LaunchAgents/dev.grudge.server.plist.
+  No key belongs in here: the app reads ../.env itself.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.grudge.server</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PYTHON__</string>
+        <string>-m</string>
+        <string>uvicorn</string>
+        <string>server:app</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>8000</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__LIVE__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>GRUDGE_STORE</key>
+        <string>__STORE__</string>
+        <!-- No metered warm-up recalls at each (re)start. -->
+        <key>GRUDGE_WARM</key>
+        <string>0</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <!-- Time to finish storing an event when the service is stopped. -->
+    <key>ExitTimeOut</key>
+    <integer>60</integer>
+    <key>StandardOutPath</key>
+    <string>__LOGS__/server.log</string>
+    <key>StandardErrorPath</key>
+    <string>__LOGS__/server.log</string>
+</dict>
+</plist>
