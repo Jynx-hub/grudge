@@ -12,6 +12,7 @@ import atexit
 import os
 import re
 import threading
+from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +24,9 @@ EVENT_LOG = DATA / "witnessed_events.md"
 ONTOLOGY = DATA / "hollowbrook_ontology.owl"
 DATASET = "hollowbrook"
 LORE_SET = "town_lore"
+LIVE_SET = "live_events"  # marks records made at runtime; no recall is scoped to it
+# How far Cognee's feedback weights (moved by improve) shift recall ranking, 0 to 1.
+FEEDBACK_INFLUENCE = 0.3
 STORE = Path(os.environ.get("GRUDGE_STORE") or REPO / ".cognee_store").resolve()
 
 # Cognee reads its env file and log level at import time, so set these first.
@@ -33,6 +37,8 @@ os.environ.setdefault("LOG_LEVEL", "ERROR")
 
 import cognee  # noqa: E402
 from cognee import SearchType  # noqa: E402
+from cognee.context_global_variables import set_database_global_context_variables  # noqa: E402
+from cognee.infrastructure.databases.graph import get_graph_engine  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 cognee.config.system_root_directory(str(STORE / "system"))
@@ -121,13 +127,17 @@ def load_town() -> int:
     return run(_load_town())
 
 
-async def _recall(node_sets: list[str], question: str, response_model=None) -> list:
+async def _recall(
+    node_sets: list[str], question: str, response_model=None, session_id: str | None = None
+) -> list:
     return await cognee.recall(
         question,
         query_type=SearchType.GRAPH_COMPLETION,
         datasets=[DATASET],
         node_name=node_sets,
         response_model=response_model,
+        session_id=session_id,
+        feedback_influence=FEEDBACK_INFLUENCE,
     )
 
 
@@ -150,30 +160,82 @@ async def _gossip_targets(witness: str) -> list[str]:
     return list(told)
 
 
-async def _remember(witness: str, event_text: str) -> list[str]:
+Status = Callable[[str], None]  # told "cognifying" once the record is in and the graph is building
+
+
+async def _record(witness: str, event_text: str, on_status: Status | None) -> list[str]:
+    """Gossip, add and cognify one event. The caller holds the write lock."""
+    told = await _gossip_targets(witness)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    record = (
+        f"[{stamp}] WITNESS: {witness} | EVENT: {event_text} "
+        f"| TOLD: {', '.join(told) or 'none'}"
+    )
+    await cognee.add(
+        f"Source: {EVENT_LOG.name} (live)\n\n{record}",
+        dataset_name=DATASET,
+        node_set=[LIVE_SET, *(_knows(name) for name in [witness, *told])],
+    )
+    if on_status:
+        on_status("cognifying")
+    await _cognify()
+    return told
+
+
+async def _remember(witness: str, event_text: str, on_status: Status | None) -> list[str]:
     async with _write_lock:
-        told = await _gossip_targets(witness)
-        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        record = (
-            f"[{stamp}] WITNESS: {witness} | EVENT: {event_text} "
-            f"| TOLD: {', '.join(told) or 'none'}"
-        )
-        await cognee.add(
-            f"Source: {EVENT_LOG.name} (live)\n\n{record}",
-            dataset_name=DATASET,
-            node_set=[_knows(name) for name in [witness, *told]],
-        )
-        await _cognify()
-        return told
+        return await _record(witness, event_text, on_status)
 
 
-def remember(witness: str, event_text: str) -> Future:
+def remember(witness: str, event_text: str, on_status: Status | None = None) -> Future:
     """Record an event a character witnessed. Returns at once.
 
     Gossip and cognify run on the background loop; the Future resolves to the
     names the witness told.
     """
-    return submit(_remember(witness, event_text))
+    return submit(_remember(witness, event_text, on_status))
+
+
+def _amends_session(character: str) -> str:
+    """Cognee session holding a character's rated grudge recalls."""
+    return "amends_" + _knows(character)
+
+
+async def _amend(
+    character: str, event_text: str, grudge_question: str, on_status: Status | None
+) -> list[str]:
+    async with _write_lock:
+        session = _amends_session(character)
+        # The character recalls the grudge inside a session, so Cognee notes which
+        # graph nodes and edges the grudge rests on. Rating that answer 1 of 5 is
+        # the amends: improve() then moves those elements' feedback_weight down.
+        await _recall([LORE_SET, _knows(character)], grudge_question, session_id=session)
+        entries = await cognee.session.get_session(session, last_n=1)
+        if entries:
+            await cognee.session.add_feedback(
+                session, entries[-1].qa_id, feedback_text=event_text, feedback_score=1
+            )
+        told = await _record(character, event_text, on_status)
+        await cognee.improve(
+            DATASET,
+            session_ids=[session],
+            review_conflicts=False,
+            build_global_context_index=False,
+        )
+        return told
+
+
+def amend(
+    character: str, event_text: str, grudge_question: str, on_status: Status | None = None
+) -> Future:
+    """Record an apology or favor and let Cognee's improve loop soften the grudge.
+
+    Two things happen. The character witnesses the event like any other, so it is
+    recalled next time. And the grudge the character recalls for grudge_question
+    gets negative feedback, which cognee.improve() turns into lower feedback
+    weights on the grudge's graph elements. Returns at once, like remember().
+    """
+    return submit(_amend(character, event_text, grudge_question, on_status))
 
 
 async def _recall_text(character: str, question: str) -> str:
@@ -193,6 +255,28 @@ async def _recall_all(character: str, questions: list[str]) -> list[str]:
 def recall_all(character: str, questions: list[str]) -> list[str]:
     """Several scoped recalls at once, so they cost one recall's wait."""
     return run(_recall_all(character, questions))
+
+
+async def _town():
+    """The town's dataset row, or None before the first load."""
+    for dataset in await cognee.datasets.list_datasets():
+        if dataset.name == DATASET:
+            return dataset
+    return None
+
+
+async def _graph() -> tuple[list, list]:
+    town = await _town()
+    if town is None:
+        return [], []
+    async with set_database_global_context_variables(town.id, town.owner_id):
+        engine = await get_graph_engine()
+        return await engine.get_graph_data()
+
+
+def graph() -> tuple[list, list]:
+    """Every node (id, properties) and edge (source, target, label, properties) in the town's graph."""
+    return run(_graph())
 
 
 async def _reset() -> None:
