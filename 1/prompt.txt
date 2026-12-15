@@ -1,0 +1,33 @@
+Work in this repo worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-merge, branch main). Do NOT touch ../grudge or ../grudge-core. Do not push.
+
+Goal: wire Aldous the Town Historian into the running app.
+
+1. server.py: add POST /api/aldous with body {question} returning {answer, checkpoint_id, sources}, by calling grudge.ask_aldous(question). ask_aldous is synchronous and calls the LLM, so run it off the event loop (for example with run_in_threadpool or asyncio.to_thread). If question is missing or empty, use a sensible default such as: How was this town built? Why does each villager only know what they saw? Return a clear JSON error if the chronicle is not loaded. Keep the existing routes and the static web/ mount working (the mount at / must stay last).
+2. web/ (the 3D UI): add an "Ask Aldous" button with a scroll emoji that opens a panel. The panel has a question box (prefilled with the default question), asks POST /api/aldous, shows a thinking state while it waits (it can take up to about 60 s), then shows the answer with the checkpoint ID highlighted, the sources, and a link to https://entire.com/gh/Jynx-hub/grudge (open in a new tab, rel=noopener). Show errors as errors. Match the existing style. If the page has a Content-Security-Policy, keep it valid. Do not break mock mode (?mock=1): in mock mode, return a canned Aldous answer from web/mock.js instead of calling the server.
+3. tests/test_server.py: add a case that calls POST /api/aldous and asserts the response has answer, checkpoint_id and sources, and that checkpoint_id equals 01M9XRD20RT84STP6ZDRRKS62H. The server test store may not hold the chronicle: if needed, make the test load the chronicle into its store first (grudge memory load_chronicle), without breaking the existing cases.
+4. Verify: ../.venv/bin/python -m py_compile server.py tests/test_server.py; node --check on the edited web/*.js files if node exists. Then run ../.venv/bin/python tests/test_server.py --reuse and fix any failure.
+5. Commit with the message: Wire Aldous into the app: POST /api/aldous and an Ask Aldous panel
+6. As your very last step, after committing, run: touch ../.done-aldous-api
+
+---
+
+<task-notification>
+<task-id>a733050f296bc832b</task-id>
+<tool-use-id>toolu_01R9ZuVT8tHsmU15GwoLpVRs</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-merge/f6396f5a-8e14-4e6a-8b13-0dc3d73d5ce8/tasks/a733050f296bc832b.output</output-file>
+<status>completed</status>
+<summary>Agent "/code-review low" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>server.py:438 — important — `except LookupError` also catches `KeyError` and `IndexError` (both subclasses), so an internal Cognee/LLM bug of that kind inside `grudge.ask_aldous` is reported as 503 "no chronicle" with the raw key or index text as `detail`, instead of the generic 502. Fix: have `ask_aldous` raise a dedicated exception (e.g. `ChronicleMissing`) and catch only that, or check `type(error) is LookupError` before mapping to 503.</result>
+<usage><subagent_tokens>51705</subagent_tokens><tool_uses>3</tool_uses><duration_ms>25447</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b5zdnnyqn</task-id>
+<tool-use-id>toolu_016SDxcwWN3sgnR3yQrfbhJg</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-merge/f6396f5a-8e14-4e6a-8b13-0dc3d73d5ce8/tasks/b5zdnnyqn.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the server end-to-end test on the reused test store" completed (exit code 0)</summary>
+</task-notification>

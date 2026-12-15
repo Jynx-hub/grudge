@@ -3,7 +3,7 @@
   "checkpoint_id": "01M9XSM8PM4ZKZS7Z06T76MGVK",
   "strategy": "manual-commit",
   "branch": "main",
-  "checkpoints_count": 1,
+  "checkpoints_count": 3,
   "files_touched": [
     "README.md",
     "server.py",
@@ -22,24 +22,38 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 16,
-    "cache_creation_tokens": 95905,
-    "cache_read_tokens": 609954,
-    "output_tokens": 6786,
-    "api_call_count": 8
+    "input_tokens": 62,
+    "cache_creation_tokens": 263578,
+    "cache_read_tokens": 3758129,
+    "output_tokens": 49830,
+    "api_call_count": 31,
+    "subagent_tokens": {
+      "input_tokens": 12,
+      "cache_creation_tokens": 51216,
+      "cache_read_tokens": 172620,
+      "output_tokens": 2373,
+      "api_call_count": 5
+    }
   },
   "redaction": {
-    "replacements": 0,
+    "replacements": 24,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 0,
+      "entropy": 24,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
