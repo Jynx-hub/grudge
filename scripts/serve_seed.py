@@ -3,7 +3,8 @@
     ../.venv/bin/python scripts/serve_seed.py <loaded store> <new store>
 
 Both stores must sit inside the folder that holds the repo, ../.venv and
-../grudge-live; any other path is refused.
+../grudge-live (or the system temp folder); any other path is refused, and so
+is that folder itself. grudge/safe_paths.py holds the check.
 
 Cognee records absolute paths in a store's metadata: where each record's raw
 file is, and where each dataset's vector database is. A plain copy would go on
@@ -16,6 +17,7 @@ while no process has it open: a store is single-writer.
 
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -23,6 +25,10 @@ import sys
 from pathlib import Path
 
 METADATA = Path("system") / "databases" / "cognee_db"
+
+# The module alone: importing the grudge package would import Cognee and read ../.env.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "grudge"))
+import safe_paths  # noqa: E402
 
 
 def open_in(store: Path) -> list[str]:
@@ -68,6 +74,9 @@ def repoint(store: Path, original: Path) -> None:
 
 
 def seed(source: Path, target: Path) -> None:
+    # Checked here, next to the copy and the delete, so no caller can skip it.
+    source = safe_paths.confine(source, "the loaded store")
+    target = safe_paths.confine(target, "the new store")
     if target.exists() and any(target.iterdir()):
         raise RuntimeError(f"{target} already holds a store; it is left as it is")
     if not (source / METADATA).is_file():
@@ -85,13 +94,18 @@ def seed(source: Path, target: Path) -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    source, target = (Path(argument).resolve() for argument in sys.argv[1:])
-    root = Path(__file__).resolve().parents[2]  # holds the repo, .venv/, grudge-live/
-    for path in (source, target):
-        if not path.is_relative_to(root):
-            sys.exit(f"serve: {path} is outside {root}; refusing")
+    # Refused here as resolved strings, the one form Snyk Code's path analysis
+    # follows; seed() checks again through safe_paths before it copies or deletes.
+    source = os.path.realpath(sys.argv[1])
+    target = os.path.realpath(sys.argv[2])
+    allowed = tuple(f"{base}{os.sep}" for base in safe_paths.bases())
+    if not source.startswith(allowed) or not target.startswith(allowed):
+        inside = " or ".join(str(base) for base in safe_paths.bases())
+        sys.exit(f"serve: {source} and {target} must both sit inside {inside}; refusing")
     try:
-        seed(source, target)
+        seed(Path(source), Path(target))
+    except safe_paths.UnsafePath as error:
+        sys.exit(f"serve: {error}; refusing")
     except (RuntimeError, OSError, sqlite3.Error) as error:
         sys.exit(f"serve: could not seed the store: {error}")
     print(f"serve: seeded {target} from a copy of {source}")

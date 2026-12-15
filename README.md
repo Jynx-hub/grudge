@@ -117,7 +117,7 @@ The store is single-writer, so do not run the MCP server and `make run` on the s
 - **Connect.** Copy-paste SDK, HTTP, JavaScript and MCP snippets.
 - **Your world.** Paste a lore file and see the cast and sections Grudge reads from it (`web/samples/saltmarsh_lore.md` is a second sample world).
 
-**It is a placeholder for now and does not change the game.** A tuning is saved to `.grudge_tuning.json` (`GRUDGE_TUNING=/path` picks another file) and rendered, but not published to Cognee; a second world is previewed, but not loaded. None of the routes below calls the LLM.
+**It is a placeholder for now and does not change the game.** A tuning is saved to `.grudge_tuning.json` (`GRUDGE_TUNING=/path` picks another file, inside this repo, the folder that holds it, or the system temp folder) and rendered, but not published to Cognee; a second world is previewed, but not loaded. None of the routes below calls the LLM.
 
 | Endpoint | Body | Returns |
 |---|---|---|

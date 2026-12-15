@@ -12,8 +12,10 @@ import os
 import threading
 from pathlib import Path
 
+from grudge import safe_paths
+
 REPO = Path(__file__).resolve().parent.parent
-FILE = Path(os.environ.get("GRUDGE_PURSE") or REPO / ".grudge_purse.json")
+FILE = safe_paths.confine(os.environ.get("GRUDGE_PURSE") or REPO / ".grudge_purse.json", "GRUDGE_PURSE")
 START_COINS = 30  # what a newcomer walks into town with
 
 _lock = threading.Lock()
