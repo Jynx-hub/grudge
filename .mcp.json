@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "grudge": {
+      "command": "../.venv/bin/python",
+      "args": ["-m", "grudge.mcp_server"]
+    }
+  }
+}
