@@ -11,7 +11,7 @@
 | 2 | FastAPI endpoints: /act, /talk, /state, /graph | 🔜 next |
 | 3 | Web UI with the gossip panel | pending |
 | 4 | improve / forget mechanics (apology, amnesia potion) | pending |
-| 5 | Aldous + Entire checkpoint memory | pending |
+| 5 | Aldous + Entire checkpoint memory | ✅ done on branch `aldous` (not merged) |
 | 6 | Snyk scan + fixes | pending |
 
 ## Phase 1 — Memory core (2026-12-15)
@@ -36,3 +36,24 @@
 - The demo store `.cognee_store/` has not been loaded yet (`scripts/demo_cli.py load`, billed, ~65 s).
 - Every load, remember and react is a metered OpenAI call: ask Steven before running.
 - `memory-core` still needs merging to `main`.
+
+## Phase 5 — Aldous + Entire checkpoint memory (2026-12-15)
+**Done:** `grudge.ask_aldous(question) -> ChronicleAnswer {answer, checkpoint_id, sources}`. Entire checkpoint `01M9XM27TYCTW1GG7N7MKY78JA` (commit `9b65d12`) is a third Cognee source in its own dataset, `chronicle`. `memory.load_town()` now also calls `memory.load_chronicle()`. CLI: `scripts/demo_cli.py aldous "<question>"`.
+**Files touched:** `data/checkpoint_01M9XM27TYCTW1GG7N7MKY78JA.md`, `grudge/historian.py`, `grudge/memory.py` (one hunk after `load_town`), `grudge/__init__.py`, `scripts/demo_cli.py`, `tests/test_aldous.py`
+**Verified by:** `../.venv/bin/python tests/test_aldous.py` from a fresh store `.cognee_test_aldous`: process A loads only the chronicle, new process B asks "How was this town built? Why does each villager only know what they saw?". The answer names "per-character memory through Cognee node sets", cites the checkpoint ID, and lists the commit and repo URL as sources. Passed twice with `--reuse`. Control: on an empty store `ask_aldous` raises `LookupError` before any model call.
+**Decisions:**
+- The chronicle is its own dataset, so its own graph: villagers cannot recall build notes and Aldous cannot recall town gossip.
+- `checkpoint_id` and `sources` are fields of the recall's structured answer (`response_model`), not read from the file name or a constant.
+- `HYBRID_COMPLETION`, so the entry's passages reach the answer and the ID is quoted from the text.
+- The system prompt holds no build facts. It tells Aldous to name a decision word for word as the chronicle names it; without that he paraphrased and never said "per-character memory".
+- The data file names no villager's relatives, so family ties stay authored only in the two town sources.
+**Gotchas:**
+- `ask_aldous` returns a Pydantic model: use `.model_dump()` in the API.
+- It raises `LookupError` when the chronicle is not loaded; the server should turn that into a clear response.
+- A store loaded before this branch has no chronicle: run `memory.load_chronicle()` once (billed, about 40 s) instead of a full reload.
+- Measured: chronicle load ~40 s, `ask_aldous` ~10 s.
+- The first line of each `data/checkpoint_*.md` is the bare checkpoint ID; new checkpoint files are picked up by glob.
+**Open / blocked:**
+- Not wired to the server or the web UI (out of scope here): add an endpoint that calls `grudge.ask_aldous`.
+- `aldous` is not merged or pushed. `memory.py` will need a merge with the other branches (the change is one block after `load_town`).
+- The demo store `.cognee_store/` still needs its load, which now includes the chronicle.
