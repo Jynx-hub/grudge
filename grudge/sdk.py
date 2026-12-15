@@ -21,10 +21,19 @@ class Decision(BaseModel):
     memories_used: list[str] = Field(description="The recalled facts that drove the decision")
 
 
+# Who the player is. Without it both LLM calls map "the player" onto whichever
+# wrongdoer the character does remember (Hilda took the player for Corvin).
+_PLAYER = (
+    "The player is a newcomer, written in the records only as 'the player'. No person "
+    "the records call by a name is the player, and what those people did is not "
+    "something the player did."
+)
+
 # Holds no town facts on purpose: every name, tie and custom arrives in MEMORY.
 _SYSTEM = """You are {character}, a character in the town of Hollowbrook, deciding how to treat the player right now.
 MEMORY below was recalled from your own memory of the town. It is everything you know.
 
+- {player}
 - Decide from MEMORY alone. Do not invent events, relationships or customs that are not in it.
 - Your own reaction is never written in MEMORY: you are deciding it now. Whether you hold something against the player follows from what MEMORY says happened and how you are tied to the people it happened to. What that does to your price or service follows from the customs in MEMORY.
 - If MEMORY says nothing about the player's past behaviour, the player is a stranger to you: normal price, no refusal, and memories_used stays empty.
@@ -48,12 +57,11 @@ def recall_for(character: str) -> str:
     happened, customs = memory.recall_all(
         character,
         [
-            f"What has the person called 'the player' done in Hollowbrook that {character} "
-            f"witnessed or was told about? Count only events where the player is the one "
-            f"acting, never events about other people. If there are none, say that "
-            f"{character} knows nothing about the player. Otherwise, for each event say who "
-            f"was involved, how they felt, who told {character}, and how each of those "
-            f"people is related to {character}.",
+            f"{_PLAYER} What has the player done in Hollowbrook that {character} witnessed "
+            f"or was told about? If the records {character} knows hold no event done by the "
+            f"player, answer only: '{character} knows nothing about the player.' Otherwise, "
+            f"for each event say who was involved, how they felt, who told {character}, and "
+            f"how each of those people is related to {character}.",
             "According to Hollowbrook's customs, how does a character treat someone they "
             "hold a grudge against, and what can soften a grudge?",
         ],
@@ -66,7 +74,7 @@ def decide(character: str, player_action: str, recalled: str) -> Decision:
     return memory.run(
         LLMGateway.acreate_structured_output(
             text_input=f"MEMORY:\n{recalled}\n\nPLAYER ACTION:\n{player_action}",
-            system_prompt=_SYSTEM.format(character=character),
+            system_prompt=_SYSTEM.format(character=character, player=_PLAYER),
             response_model=Decision,
         )
     )
