@@ -173,3 +173,23 @@
 - `../grudge-mcp/.cognee_store` is a stale copy (two chronicle entries, raw-file paths pointing here, one of which is now gone). Do not demo from it.
 - The demo store's `hollowbrook` dataset holds `town_lore.md` twice (an earlier version without the "Town map symbols" section next to the current one). The old text is a strict subset of the new, so nothing contradicts; left alone.
 **Open / blocked:** Not pushed. `tests/test_aldous.py` and `tests/test_server.py` were not rerun after this change (billed).
+
+## Side branch — Walkable town (2026-12-15, worktree `../grudge-Better3D`, branch `Better3D`)
+**Done:** The 3D view is a town you walk around. A plaza round the well, one open-fronted shop per character with the keeper standing inside, houses, a gate, lanes, lamps and a fence. The player is a figure moved with WASD or the arrows, with the camera riding behind; walls, counters and the well stop it, and a shop's roof fades as the player comes close. Walking up to a villager selects them, `E` opens the chat box, `Esc` goes back to walking. The line a villager answers with shows over their head. Villagers walk over to each other, and a gossip hop is walked by the one who told.
+**Files touched:** `web/scene.js` (rewritten), `web/people.js` (new), `web/app.js`, `web/styles.css`, `web/index.html` (one hint string), `web/README.md`. No backend file, no API change.
+**Verified by:** headless Chrome over CDP on `http://localhost:8010/?mock=1` (mock mode, no metered call). No console errors. Picking each of the six villagers in turn walks the player to that one and leaves the chat box facing them. Typing `w` in the chat box does not move the player; `Esc` then `W` does. Insult Mara, then Buy from Bram: his line shows in a bubble, the `cousin of` arc plays and Mara walks to his shop. With `/api/graph` stubbed to an empty graph, nobody left their shop in 40 s. With WebGL blocked, the page falls back to 2D and a reaction still comes back. **Not run against the live backend.**
+**Decisions:**
+- Who calls on whom is read from `/api/graph`: `socialTies()` in `app.js` takes every edge whose two ends are both cast characters. The scene gets `[{a, b, label}]` and knows nothing else about the townsfolk. A bubble holds only `decision.line` or an edge label.
+- Shops stay on an arc along the north of the plaza, not all the way round it: every open front faces the side the camera is on, so the keepers can be seen without a cutaway.
+- The shop sign (emoji in a mood ring, name, price) stays over the roof and is what the gossip arcs join, so it does not move when a keeper walks off.
+- The player picking someone (a roster chip, a click on a shop, a quick button) pins the conversation to them until the player arrives. Otherwise the villager you walked up to stays selected while you are in reach, so one who drops by does not take over.
+- Figures cannot cast real shadows: the shadow map is baked once per rebuild. Each carries a soft blob instead.
+- No new Three.js addon. The import map and its CSP hash are unchanged; `people.js` is a same-origin module.
+**Gotchas:**
+- Proximity changes `S.selected`. Anything that assumes the selection only changes on a click should read it at the moment it acts.
+- Keys walk only while no textarea or input has focus. A new text field anywhere on the page is covered by `typing()` in `scene.js`; a new control that takes arrow keys is not.
+- Villagers have no collision of their own. Their routes (round the counter, out of the door, straight to the other shop) stay clear because the shops stand on one arc. A different layout needs that rechecked.
+- `MAX_SHOP_LIGHTS` is 6 and two plaza lamps cast light: nine point lights with the well, the same as before. More characters than six get an unlit shop interior.
+**Open / blocked:**
+- Not merged to `main`, not pushed.
+- A live run on the real backend (`make run`, billed) has not been done on this branch. The contract is unchanged; the one thing worth watching live is whether the stored graph has an edge between two characters (for example `mara -cousin_of-> bram`), since those edges are what make villagers visit.

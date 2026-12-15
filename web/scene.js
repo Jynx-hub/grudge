@@ -805,6 +805,8 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
   function clearTown() {
     clearHops();
     setNear(null);
+    player.auto = null;
+    hovered = null;
     for (const shop of shopList) {
       shop.texture.dispose();
       shop.sprite.material.dispose();

@@ -176,7 +176,7 @@
     town3d.setSelected(S.selected);
     town3d.setThinking(S.turn && S.turn.status === "thinking" ? S.turn.character : null);
     if (rebuilt) {
-      gossipSig = ""; // new stalls: the arcs have to be drawn again
+      gossipSig = ""; // new shops: the arcs have to be drawn again
       updateGossip();
     }
   }
