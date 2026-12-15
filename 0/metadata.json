@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y18WK66CMYQQ71HJAR87B5",
+  "session_id": "b9d55495-2fab-4eea-af53-ac4afe5cf2a1",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:40:46.889004Z",
+  "branch": "Trails",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "server.py",
+    "tests/test_server.py",
+    "web/README.md",
+    "web/app.js"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "94440501a9a6",
+  "checkpoint_transcript_start": 168,
+  "transcript_lines_at_start": 168,
+  "compact_transcript_start": 19,
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 6949,
+    "cache_read_tokens": 511173,
+    "output_tokens": 3903,
+    "api_call_count": 7
+  },
+  "session_token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 54636,
+    "cache_read_tokens": 1300035,
+    "output_tokens": 9550,
+    "api_call_count": 21
+  },
+  "redaction": {
+    "replacements": 8,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
