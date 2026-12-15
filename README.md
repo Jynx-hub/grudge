@@ -36,3 +36,51 @@ grudge.drink_amnesia("Bram")            # cognee.forget() on what Bram knows of 
 ```
 
 `remember`, `apologize`, `favor` and `drink_amnesia` return a `Future` at once and work in the background.
+
+## Use Grudge's memory from any MCP client
+
+`grudge/mcp_server.py` is an MCP server (stdio) over the town's Cognee memory, so Claude Code, Claude Desktop or any other MCP client can read and add to the same graph the game runs on.
+
+It is Grudge's own server, built with the official `mcp` Python SDK, rather than the official `cognee-mcp` package. `cognee-mcp` exposes generic `remember` / `recall` / `forget` tools that know nothing about per-character node sets, gossip or Aldous, so a client could read across every character's memory and write events no character can recall. This server goes through Grudge's memory layer instead: the same scoped Cognee calls the game makes. (`cognee-mcp` 0.5.13 would also pull torch, torchvision and Cognee's docs, neo4j and postgres extras into the venv.)
+
+**Install.** `mcp` is pinned in `requirements.txt`:
+
+```bash
+../.venv/bin/pip install -r requirements.txt
+```
+
+**Configure.** Claude Code picks up `.mcp.json` when it is started from the repo root (approve the `grudge` server when asked):
+
+```json
+{
+  "mcpServers": {
+    "grudge": {
+      "command": "../.venv/bin/python",
+      "args": ["-m", "grudge.mcp_server"]
+    }
+  }
+}
+```
+
+A client that does not start servers in the repo root (Claude Desktop) needs absolute paths: set `command` to the venv's python and add `"env": {"PYTHONPATH": "/absolute/path/to/this/repo"}`. No keys go in the config: the memory layer reads `../.env` itself. `GRUDGE_STORE` in `env` picks another store.
+
+**Tools.** Each one is a Cognee call made when the tool is called; no name, tie or price is written in the server.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `recall_town` | `question`, optional `character` | A Cognee graph recall. With `character` it is scoped to the town's lore plus what that character witnessed or was told; without, it ranges over the whole town. |
+| `remember_event` | `text`, `witnesses` (list) | Each witness remembers the event, and the graph decides who they tell. Returns who was told, once the event is persisted (~20 s per witness). |
+| `ask_aldous` | `question` | The Town Historian answers how the town was built, from the `chronicle` dataset, and cites the Entire checkpoint. |
+| `town_graph` | | The characters, the entities per ontology class and the relationships, read from Cognee's graph engine. No LLM call. |
+
+Every tool but `town_graph` is metered. A character name the graph does not hold is refused before any LLM call.
+
+**Try it.** In Claude Code, from the repo root:
+
+```
+Use the grudge tools to ask what Bram remembers about the player.
+```
+
+**Test.** `../.venv/bin/python tests/test_mcp.py --reuse` starts the server over stdio with the MCP client SDK, lists the tools, reads the graph and makes one scoped recall (metered) on the loaded test store; `GRUDGE_STORE=/path` picks another loaded store.
+
+The store is single-writer, so do not run the MCP server and `make run` on the same store at once. The protocol owns stdout, so everything Cognee logs goes to stderr.
