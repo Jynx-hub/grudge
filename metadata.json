@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y1BJ5F3NZDN5VHWAYADD4C",
+  "strategy": "manual-commit",
+  "branch": "Trails",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "tests/test_dev_api.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 3686,
+    "cache_read_tokens": 359004,
+    "output_tokens": 1331,
+    "api_call_count": 4
+  },
+  "redaction": {
+    "replacements": 13,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 11,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
