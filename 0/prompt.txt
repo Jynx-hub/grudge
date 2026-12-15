@@ -1,0 +1,8 @@
+Read CLAUDE.md and .claude/handoffs/grudge-build.md. Hard rule: nothing hard-coded; answers come from Cognee recall. Commit after each working step, with decisions and reasons in commit messages.
+Goal: Aldous the Town Historian explains how Grudge itself was built, from a real Entire checkpoint loaded into Cognee (hackathon bonus: "the app explains its own development").
+1. Create data/REDACTED.md. The FIRST line must be the checkpoint ID `01M9XM27TYCTW1GG7N7MKY78JA`. Then a concise, in-world-readable but factual excerpt of the development decision from ../checkpoint-raw.txt (what was decided: per-character memory via Cognee node sets, the alternatives considered, and why), plus the commit SHA 9b65d12 and the repo URL https://github.com/Jynx-hub/grudge. No secrets. Do not name any internal project-management or tracking tools in the file.
+2. Load it into Cognee as its own dataset/node set (e.g. "chronicle"), so it's a third distinct source, separate from the town memory domain. Add it to memory.load_town() or a new memory.load_chronicle() called from load_town(). Keep changes to memory.py minimal (other branches edit it too).
+3. grudge/historian.py: ask_aldous(question) -> {answer, checkpoint_id, sources} using Cognee recall scoped to the chronicle dataset. Aldous speaks in character but must cite the checkpoint ID. Export it in grudge/__init__.py.
+4. Add `aldous "<question>"` to scripts/demo_cli.py.
+5. tests/test_aldous.py: ask "How was this town built? Why does each villager only know what they saw?", and the answer must mention the checkpoint ID and per-character memory.
+Do NOT create or edit server.py or anything in web/. Run the test, fix until it passes, and summarize.
