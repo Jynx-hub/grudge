@@ -1,0 +1,41 @@
+<pasted_content id="94b5">
+Read CLAUDE.md first. It is the spec and its hard rules are non-negotiable.
+
+Goal for this session (ship by 1:00 PM PT): the Grudge memory core, working end-to-end from the command line. No UI yet.
+
+Build:
+1. grudge/memory.py: thin wrapper over Cognee (venv ../.venv, env ../.env). Functions: load_town() adds data/town_lore.md and data/witnessed_events.md to dataset "hollowbrook" and cognifies; remember(witness, event_text) adds the event and runs cognify in a background thread; recall(character, question) does a Cognee search scoped to what that character witnessed or was told.
+2. grudge/sdk.py: public API grudge.remember(witness, event) and grudge.react(character, player_action) -> Decision.
+   Decision is a Pydantic model {price_multiplier: float, refuse: bool, line: str, memories_used: list[str]}, produced by an LLM call whose ONLY context is the Cognee recall result. No hard-coded reactions, prices or relationships. Family ties like "Bram is Mara's cousin" must come from the graph.
+3. Ontology: Character, Family, Event, Grudge as Pydantic DataPoints or a Cognee ontology file, used during cognify.
+4. scripts/demo_cli.py with subcommands: load | insult <character> | react <character> | reset.
+5. tests/test_persistence.py: in process A, record "The player insulted Mara the baker's bread in front of Oswin; Mara felt humiliated." In a NEW process B, react("Bram") must return price_multiplier > 1 and cite Mara in memories_used.
+
+Constraints:
+- remember takes ~15s and recall ~5s, so never block the caller on cognify.
+- Write events explicitly (who did what, who saw it, how they felt) so recall doesn't hedge.
+- Keep files small, commit after each working step with clear messages, and print no secrets.
+- When a non-obvious design choice comes up (e.g. how per-character memory isolation is scoped), write the decision and its reason in the commit message. We'll show one as the Entire decision checkpoint.
+
+Stop when test_persistence passes and summarize what you built.
+</pasted_content id="94b5">
+
+---
+
+<task-notification>
+<task-id>bxow8gno0</task-id>
+<tool-use-id>toolu_01MXo9XEQ76DHgxLsSwmfAUs</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge/10c24807-d7b4-4fa8-b8f5-f6bc0fafcd26/tasks/bxow8gno0.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the two-process persistence test (billed: town load, insult, Bram's reaction)" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bdtbw9qob</task-id>
+<tool-use-id>toolu_017aLMt2M4rp7nsJAdmvZUor</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge/10c24807-d7b4-4fa8-b8f5-f6bc0fafcd26/tasks/bdtbw9qob.output</output-file>
+<status>completed</status>
+<summary>Background command "Rerun the two-process persistence test from a fresh store (billed runs 4 and 5)" completed (exit code 0)</summary>
+</task-notification>
