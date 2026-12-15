@@ -122,8 +122,8 @@ function typing() {
   return Boolean(el) && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable);
 }
 
-// handlers: {onSelect(name), onApproach(name), onTalk(name)}: a shop was clicked, the player
-// walked up to someone, the player asked to talk to them.
+// handlers: {onSelect(name), onApproach(name), onTalk(name), onWalk()}: a shop was clicked, the
+// player walked up to someone, the player asked to talk to them, the player set off walking.
 // Throws if WebGL is unavailable; app.js falls back to the 2D roster.
 export function createTownScene(canvas, labelLayer, handlers = {}) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -984,6 +984,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       down.add(ev.code);
       held[MOVE[ev.code]] = true;
       ev.preventDefault();
+      if (!ev.repeat && handlers.onWalk) handlers.onWalk();
       return;
     }
     const onButton = document.activeElement && document.activeElement.tagName === "BUTTON";

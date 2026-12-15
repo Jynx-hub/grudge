@@ -36,6 +36,7 @@
     events: [],
     graph: { nodes: [], edges: [], highlight: [] },
     selected: null,
+    talking: false, // the chat box is open: the player asked to talk and has not walked off since
     busy: false,
     turn: null, // {character, action, status: "thinking"|"done"|"error", decision, error, startedAt}
     freshEventId: null,
@@ -186,6 +187,7 @@
   // only walked up to them, so the keyboard stays with walking).
   function selectCharacter(name, via = "pick") {
     S.selected = name;
+    if (via !== "near") S.talking = true;
     renderTown();
     renderAction();
     if (via !== "near") $("action-text").focus();
@@ -194,8 +196,17 @@
 
   // ---------- action box ----------
 
+  // Esc or a walking key ends the conversation, and the chat box goes away until the next one.
+  // Without the 3D town there is no walking to go back to, so the box stays.
+  function stopTalking() {
+    if (!town3d || !S.talking) return;
+    S.talking = false;
+    renderAction();
+  }
+
   function renderAction() {
     const who = S.selected ? findCharacter(S.selected) : null;
+    $("action-panel").hidden = !S.talking;
     $("action-target").textContent = who ? `facing ${who.emoji || ""} ${who.name}` : "pick a townsperson first";
     const blocked = S.busy || !who;
     $("action-text").disabled = S.busy || !S.characters.length;
@@ -677,6 +688,7 @@
         onSelect: (name) => selectCharacter(name, "pick"),
         onApproach: (name) => selectCharacter(name, "near"),
         onTalk: (name) => selectCharacter(name, "talk"),
+        onWalk: stopTalking,
       });
       document.body.classList.add("has-3d");
       note.hidden = true;
@@ -690,6 +702,8 @@
         "The 3D town could not load (Three.js comes from a CDN and needs WebGL). Everything else still works: pick a townsperson below.";
       note.hidden = false;
       setGraphOpen(true);
+      S.talking = true; // no town to walk around: the chat box is always open
+      renderAction();
     } finally {
       clearTimeout(slow);
     }
@@ -812,7 +826,7 @@
     renderTown();
     renderAction();
     renderResponse();
-    if (typed && !(town3d && town3d.steering())) $("action-text").focus(); // not if they have walked off meanwhile
+    if (typed && S.talking) $("action-text").focus(); // not if they have walked off meanwhile
     await refresh({ graph: true });
     pollCount = 0;
     schedulePoll();
@@ -875,6 +889,9 @@
       } else if (ev.key === "Escape") {
         ev.target.blur(); // hands the keyboard back to walking
       }
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !$("aldous-panel").contains(ev.target)) stopTalking();
     });
     $("btn-refresh").addEventListener("click", () => {
       if (!S.client) return;
