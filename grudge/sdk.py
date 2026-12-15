@@ -67,6 +67,15 @@ def favor(character: str, text: str, on_status: memory.Status | None = None) -> 
     )
 
 
+def drink_amnesia(character: str, on_status: memory.Status | None = None) -> Future:
+    """A character drinks the amnesia potion and forgets what the player did.
+
+    Returns at once; resolves to the number of records forgotten. Only the
+    drinker forgets: whoever else witnessed or was told still remembers.
+    """
+    return memory.forget(character, on_status)
+
+
 def _what_happened(character: str) -> str:
     """The recall question for what the player has done, as this character knows it."""
     return (
