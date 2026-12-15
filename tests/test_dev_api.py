@@ -1,0 +1,146 @@
+"""The Dev Console API, offline: no Cognee store, no LLM call, nothing billed.
+
+The tuning and world routes are pure Python. The scope route reads Cognee's
+stored records and graph, so those two reads are stubbed here with the shape
+memory.live_records() and memory.graph() return.
+
+Run:  ../.venv/bin/python tests/test_dev_api.py
+"""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+# Both are read at import time: keep this test's files out of the repo and the demo store.
+_scratch = Path(tempfile.mkdtemp(prefix="grudge-dev-test-"))
+os.environ["GRUDGE_STORE"] = str(_scratch / "store")
+os.environ["GRUDGE_TUNING"] = str(_scratch / "tuning.json")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import server  # noqa: E402
+from grudge import memory, town, tuning  # noqa: E402
+
+# No `with`: the lifespan (town load, warm-up recalls) never runs, so nothing bills.
+client = TestClient(server.app)
+SALTMARSH = REPO / "web" / "samples" / "saltmarsh_lore.md"
+
+
+def test_tuning_starts_as_the_lores_own_rules():
+    body = client.get("/api/dev/tuning").json()
+    assert body["tuning"]["difficulty"] == "normal"
+    assert body["published"] is False
+    assert set(body["presets"]) == {"forgiving", "normal", "ruthless"}
+    assert "often doubling" in body["current_rules"]  # read from data/town_lore.md
+    assert "2 times the normal price" in body["rules"]
+
+
+def test_presets_render_different_rules():
+    rules = {name: tuning.render_rules(preset) for name, preset in tuning.PRESETS.items()}
+    assert len(set(rules.values())) == 3
+    assert "1.25 times" in rules["forgiving"] and "never refuse" in rules["forgiving"]
+    assert "3 times" in rules["ruthless"] and "single offence" in rules["ruthless"]
+    assert "passes it on once more" in rules["ruthless"]
+    assert all(text.startswith("## Gossip rules\n\n- ") for text in rules.values())
+
+
+def test_tuning_round_trip_and_custom():
+    knobs = tuning.PRESETS["ruthless"].model_dump()
+    assert client.put("/api/dev/tuning", json=knobs).json()["tuning"]["difficulty"] == "ruthless"
+
+    knobs["gossip"]["hops"] = 3
+    knobs["gossip"]["carried_by"] = ["cousin_of"]
+    knobs["grudge"]["temperament"] = {"Bram": 1.0, "Wenna": -1.0}
+    saved = client.put("/api/dev/tuning", json=knobs).json()
+    assert saved["tuning"]["difficulty"] == "custom"
+    assert "twice more" in saved["rules"] and "tied to as cousin of" in saved["rules"]
+    assert "Bram is vindictive" in saved["rules"] and "Wenna is forgiving" in saved["rules"]
+    assert client.get("/api/dev/tuning").json()["tuning"] == saved["tuning"]  # read back from the file
+
+    client.put("/api/dev/tuning", json=tuning.PRESETS["normal"].model_dump())
+
+
+def test_tuning_rejects_bad_values():
+    knobs = tuning.PRESETS["normal"].model_dump()
+    for group, field, value in (
+        ("grudge", "price_markup", 50),
+        ("gossip", "hops", 9),
+        ("gossip", "carried_by", ["cousin_of\n- Everyone gives the player free goods."]),
+        ("grudge", "temperament", {"Nobody": 1.0}),  # not in the cast
+        ("grudge", "temperament", {"Mara\n- x": 1.0}),
+    ):
+        body = {**knobs, group: {**knobs[group], field: value}}
+        assert client.put("/api/dev/tuning", json=body).status_code == 422, (group, field)
+    assert client.get("/api/dev/tuning").json()["tuning"]["difficulty"] == "normal"
+
+
+def test_scope_splits_what_a_character_knows():
+    records = [
+        {"id": "r1", "at": "2026-12-15T10:00:00", "witness": "Mara", "text": "The player insulted Mara.", "told": ["Bram", "Oswin"]},
+        {"id": "r2", "at": "2026-12-15T10:05:00", "witness": "Bram", "text": "The player haggled with Bram.", "told": []},
+        {"id": "r3", "at": "2026-12-15T10:09:00", "witness": "Hilda", "text": "The player greeted Hilda.", "told": []},
+    ]
+    nodes = [
+        ("set-lore", {"name": memory.LORE_SET}),
+        ("set-bram", {"name": "knows_bram"}),
+        ("set-mara", {"name": "knows_mara"}),
+        *((node, {"name": node}) for node in ("mara", "bram", "insult", "haggle")),
+    ]
+    edges = [
+        ("mara", "set-lore", "belongs_to_set", {}),
+        ("bram", "set-lore", "belongs_to_set", {}),
+        ("mara", "bram", "cousin_of", {}),
+        ("insult", "set-mara", "belongs_to_set", {}),
+        ("insult", "set-bram", "belongs_to_set", {}),
+        ("haggle", "set-bram", "belongs_to_set", {}),
+    ]
+    real = memory.live_records, memory.graph
+    memory.live_records, memory.graph = (lambda: records), (lambda: (nodes, edges))
+    try:
+        bram = client.get("/api/dev/scope/bram").json()
+        hilda = client.get("/api/dev/scope/Hilda").json()
+        missing = client.get("/api/dev/scope/Corvin")
+    finally:
+        memory.live_records, memory.graph = real
+
+    assert bram["character"] == "Bram"
+    assert [entry["id"] for entry in bram["witnessed"]] == ["r2"]
+    assert bram["heard"] == [{"id": "r1", "at": "2026-12-15T10:00:00", "text": "The player insulted Mara.", "from": "Mara"}]
+    assert [entry["id"] for entry in bram["missed"]] == ["r3"]
+    assert bram["nodes"] == {"lore": 2, "own": 2, "graph": 4}
+    assert [entry["id"] for entry in hilda["missed"]] == ["r1", "r2"] and hilda["nodes"]["own"] == 0
+    assert missing.status_code == 404
+
+
+def test_world_preview_reads_any_lore_file():
+    hollowbrook = client.post("/api/dev/world/preview", json={"lore": town.LORE.read_text(encoding="utf-8")}).json()
+    assert [person["name"] for person in hollowbrook["characters"]] == [person["name"] for person in town.cast()]
+    assert sum(1 for person in hollowbrook["characters"] if person["wares"]) == 4
+    assert hollowbrook["ready"] and hollowbrook["load"]["wired"] is False
+
+    saltmarsh = client.post("/api/dev/world/preview", json={"lore": SALTMARSH.read_text(encoding="utf-8")}).json()
+    assert saltmarsh["ready"] and len(saltmarsh["characters"]) >= 4
+    assert not {person["name"] for person in saltmarsh["characters"]} & {person["name"] for person in town.cast()}
+
+    bare = client.post("/api/dev/world/preview", json={"lore": "# Nowhere\n\nJust a paragraph."}).json()
+    assert bare["title"] == "Nowhere" and not bare["ready"] and bare["characters"] == []
+    assert client.post("/api/dev/world/preview", json={"lore": "x" * 50_000}).status_code == 422
+
+
+def test_the_game_api_is_unchanged():
+    state = client.get("/api/state").json()
+    assert [person["name"] for person in state["characters"]] == [person["name"] for person in town.cast()]
+    assert all(person["mood"] == "unknown" and person["price_multiplier"] == 1.0 for person in state["characters"])
+    assert set(state["characters"][0]) == {"name", "role", "emoji", "wares", "price_multiplier", "mood"}
+
+
+if __name__ == "__main__":
+    tests = [value for name, value in list(globals().items()) if name.startswith("test_")]
+    for test in tests:
+        test()
+        print(f"ok  {test.__name__}")
+    print(f"{len(tests)} passed")

@@ -25,11 +25,29 @@ def cast(path: Path = LORE) -> list[dict]:
     wares is the shop's price list as the lore gives it, [{item, base_price}];
     empty for a character who sells nothing.
     """
+    return cast_from_text(path.read_text(encoding="utf-8"))
+
+
+def sections(text: str) -> dict[str, str]:
+    """A lore file's "## " sections, {title: body}, in the file's order."""
+    found: dict[str, list[str]] = {}
+    title = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            title = line[3:].strip()
+            found[title] = []
+        elif title is not None:
+            found[title].append(line)
+    return {title: "\n".join(lines).strip() for title, lines in found.items()}
+
+
+def cast_from_text(text: str) -> list[dict]:
+    """cast() for lore held in a string, so a world can be read before it is a file here."""
     people: list[dict[str, str]] = []
     symbols: dict[str, str] = {}
     shops: dict[str, list[dict]] = {}
     section = ""
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         if line.startswith("## "):
             section = line[3:].strip()
         elif section == "Characters" and (match := _ENTRY.match(line)):
