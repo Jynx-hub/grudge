@@ -1,0 +1,169 @@
+Testing  (requirements.txt) ...
+
+Tested 174 dependencies for known issues, found 17 issues, 27 vulnerable paths.
+
+Open Security issues: 17
+
+ ✗ [LOW] Incorrect Authorization
+   Finding ID: SNYK-PYTHON-LITELLM-17391455
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LITELLM-17391455
+   Introduced by: litellm
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+
+ ✗ [MEDIUM] HTTP Request Smuggling
+   Finding ID: SNYK-PYTHON-GUNICORN-22743256
+   Info: https://snyk.io/vuln/SNYK-PYTHON-GUNICORN-22743256
+   Introduced by: gunicorn
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > gunicorn@23.0.0
+
+ ✗ [MEDIUM] Allocation of Resources Without Limits or Throttling
+   Finding ID: SNYK-PYTHON-HTTPX-23352826
+   Info: https://snyk.io/vuln/SNYK-PYTHON-HTTPX-23352826
+   Introduced by: httpx
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5 > httpx@0.29.0
+
+ ✗ [MEDIUM] Missing Authentication for Critical Function
+   Finding ID: SNYK-PYTHON-LITELLM-17393717
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LITELLM-17393717
+   Introduced by: litellm
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+
+ ✗ [MEDIUM] Insufficient Session Expiration
+   Finding ID: SNYK-PYTHON-LITELLM-17393719
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LITELLM-17393719
+   Introduced by: litellm
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+
+ ✗ [MEDIUM] Regular Expression Denial of Service (ReDoS)
+   Finding ID: SNYK-PYTHON-LOGURU-22132235
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LOGURU-22132235
+   Introduced by: loguru
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > fastembed@0.9.1 > loguru@0.7.3
+
+ ✗ [MEDIUM] Use After Free
+   Finding ID: SNYK-PYTHON-ORJSON-24337644
+   Info: https://snyk.io/vuln/SNYK-PYTHON-ORJSON-24337644
+   Introduced by: orjson
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+
+ ✗ [MEDIUM] Integer Overflow or Wraparound
+   Finding ID: SNYK-PYTHON-PILLOW-23049969
+   Info: https://snyk.io/vuln/SNYK-PYTHON-PILLOW-23049969
+   Introduced by: pillow
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > fastembed@0.9.1 > pillow@13.0.0
+
+ ✗ [MEDIUM] Inefficient Algorithmic Complexity
+   Finding ID: SNYK-PYTHON-PYYAML-23352466
+   Info: https://snyk.io/vuln/SNYK-PYTHON-PYYAML-23352466
+   Introduced by: pyyaml
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > datamodel-code-generator@0.112.0 > pyyaml@6.0.5
+
+ ✗ [MEDIUM] Improper Handling of Unicode Encoding
+   Finding ID: SNYK-PYTHON-SETUPTOOLS-23787324
+   Info: https://snyk.io/vuln/SNYK-PYTHON-SETUPTOOLS-23787324
+   Introduced by: setuptools
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > setuptools@84.2.1
+
+ ✗ [HIGH] Data Amplification
+   Finding ID: SNYK-PYTHON-HTTPX-23352778
+   Info: https://snyk.io/vuln/SNYK-PYTHON-HTTPX-23352778
+   Introduced by: httpx
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5 > httpx@0.29.0
+
+ ✗ [HIGH] Insufficient Session Expiration
+   Finding ID: SNYK-PYTHON-LITELLM-17391451
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LITELLM-17391451
+   Introduced by: litellm
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+
+ ✗ [HIGH] Weak Authentication
+   Finding ID: SNYK-PYTHON-LITELLM-20257373
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LITELLM-20257373
+   Introduced by: litellm
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+
+ ✗ [HIGH] Authorization Bypass Through User-Controlled Key
+   Finding ID: SNYK-PYTHON-LITELLM-20840174
+   Info: https://snyk.io/vuln/SNYK-PYTHON-LITELLM-20840174
+   Introduced by: litellm
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+
+ ✗ [HIGH] Comparison Using Wrong Factors
+   Finding ID: SNYK-PYTHON-ORJSON-24337611
+   Info: https://snyk.io/vuln/SNYK-PYTHON-ORJSON-24337611
+   Introduced by: orjson
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+
+ ✗ [CRITICAL] Out-of-bounds Write
+   Finding ID: SNYK-PYTHON-ORJSON-24169316
+   Info: https://snyk.io/vuln/SNYK-PYTHON-ORJSON-24169316
+   Introduced by: orjson
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+
+ ✗ [CRITICAL] Heap-based Buffer Overflow
+   Finding ID: SNYK-PYTHON-ORJSON-24223713
+   Info: https://snyk.io/vuln/SNYK-PYTHON-ORJSON-24223713
+   Introduced by: orjson
+   Introduced through: grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+
+                                        
+Issues to fix by upgrading dependencies:
+
+  Pin gunicorn@23.0.0 to gunicorn@27.0.0 to fix
+  ✗ HTTP Request Smuggling [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-GUNICORN-22743256] in gunicorn@23.0.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > gunicorn@23.0.0
+
+Issues with no direct upgrade or patch:
+  ✗ Incorrect Authorization [LOW] [https://security.snyk.io/vuln/SNYK-PYTHON-LITELLM-17391455] in litellm@1.113.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+  ✗ Allocation of Resources Without Limits or Throttling [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-HTTPX-23352826] in httpx@0.29.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5 > httpx@0.29.0 and 1 other path
+  ✗ Missing Authentication for Critical Function [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-LITELLM-17393717] in litellm@1.113.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+  ✗ Insufficient Session Expiration [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-LITELLM-17393719] in litellm@1.113.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+  ✗ Regular Expression Denial of Service (ReDoS) [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-LOGURU-22132235] in loguru@0.7.3
+    introduced by grudge@0.0.0 > cognee@1.6.13 > fastembed@0.9.1 > loguru@0.7.3
+  ✗ Use After Free [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-ORJSON-24337644] in orjson@3.13.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+  ✗ Integer Overflow or Wraparound [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-PILLOW-23049969] in pillow@13.0.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > fastembed@0.9.1 > pillow@13.0.0
+  ✗ Inefficient Algorithmic Complexity [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-PYYAML-23352466] in pyyaml@6.0.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > datamodel-code-generator@0.112.0 > pyyaml@6.0.5 and 8 other paths
+  ✗ Improper Handling of Unicode Encoding [MEDIUM] [https://security.snyk.io/vuln/SNYK-PYTHON-SETUPTOOLS-23787324] in setuptools@84.2.1
+    introduced by grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > setuptools@84.2.1
+  ✗ Data Amplification [HIGH] [https://security.snyk.io/vuln/SNYK-PYTHON-HTTPX-23352778] in httpx@0.29.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5 > httpx@0.29.0 and 1 other path
+  ✗ Insufficient Session Expiration [HIGH] [https://security.snyk.io/vuln/SNYK-PYTHON-LITELLM-17391451] in litellm@1.113.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+  ✗ Weak Authentication [HIGH] [https://security.snyk.io/vuln/SNYK-PYTHON-LITELLM-20257373] in litellm@1.113.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+  ✗ Authorization Bypass Through User-Controlled Key [HIGH] [https://security.snyk.io/vuln/SNYK-PYTHON-LITELLM-20840174] in litellm@1.113.5
+    introduced by grudge@0.0.0 > cognee@1.6.13 > litellm@1.113.5
+  ✗ Comparison Using Wrong Factors [HIGH] [https://security.snyk.io/vuln/SNYK-PYTHON-ORJSON-24337611] in orjson@3.13.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+  ✗ Out-of-bounds Write [CRITICAL] [https://security.snyk.io/vuln/SNYK-PYTHON-ORJSON-24169316] in orjson@3.13.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+  ✗ Heap-based Buffer Overflow [CRITICAL] [https://security.snyk.io/vuln/SNYK-PYTHON-ORJSON-24223713] in orjson@3.13.0
+    introduced by grudge@0.0.0 > cognee@1.6.13 > dlt@1.30.0 > orjson@3.13.0
+
+╭──────────────────────────────────────────────────────────╮
+│ Test Summary                                             │
+│                                                          │
+│   Organization:      sailorman22                         │
+│   Test type:         Software Composition Analysis       │
+│   Project name:      grudge                              │
+│   Project path:      <repo>               │
+│   Target file:       requirements.txt                    │
+│                                                          │
+│   Total security issues: 17                              │
+│   Ignored: 0 [ 0 CRITICAL  0 HIGH  0 MEDIUM  0 LOW ]     │
+│   Open   : 17 [ 2 CRITICAL  5 HIGH  9 MEDIUM  1 LOW ]    │
+╰──────────────────────────────────────────────────────────╯
+
+
+💡 Tip
+
+   To view ignored issues, use the --include-ignores option.
+                                                            
+
