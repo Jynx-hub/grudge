@@ -1,0 +1,9 @@
+You are in the grudge repo, worktree grudge-Trails on branch Trails (cut from main). Hackathon deadline is 4:30 PM PT; finish by 4:00 PM PT. Never put secrets or tokens in files, commits or output. Never mention Krowe, Humming or JarvisOS anywhere.
+
+Goal: earn two bonus criteria that are missing or unproven.
+
+1) Memory that learns (Cognee improve/feedback). grudge/memory.py has an amend path that calls cognee.improve() to lower a grudge's feedback_weight. Verify the UI's "Apologize" and "Do a favor" buttons (web/app.js) actually reach that amend/improve path through server.py at runtime. If they don't, wire it up with the smallest change, and make the UI show a short visible note when memory was improved (e.g. "Bram's grudge softened (Cognee improve)"). Add or update a test. Run the existing test suite; it must pass.
+
+2) Entire Trails + review agents. Run `entire trail --help` and subcommand --help to learn the flags. Commit your work on branch Trails, push it, then create an Entire Trail for this branch in project gh/Jynx-hub (repo gh/Jynx-hub/grudge) with intent "Make Grudge's memory learn: amends call Cognee improve". Mark it ready for review so the review agent runs (use rerun-review if needed), wait for findings (`entire trail finding ...`), fix at least one real finding in a new commit, push, and resolve/reply to that finding. Then merge Trails into main (via `entire trail merge` if it works, otherwise plain git merge into main from ../grudge-merge and push origin main), and run `entire repo mirror resync gh/Jynx-hub/grudge`.
+
+At the end print: the Trail number/ID and URL, the finding you fixed and its commit SHA, whether amends->improve is wired and visible, test results, and the final main SHA. Write that same summary to ../trails-report.md. Finally run: touch ../.done-trails
