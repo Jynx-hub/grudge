@@ -4,8 +4,9 @@
 // through the quick buttons. Aldous's answer, its checkpoint ID and its sources
 // come from /api/aldous the same way.
 //
-// The town itself is drawn in 3D by scene.js (Three.js). This file hands it the
-// same data the 2D panels show and nothing more.
+// The town itself is drawn in 3D by scene.js (Three.js), and the player walks around it.
+// This file hands it the same data the 2D panels show and nothing more: the cast, the
+// gossip hops, which townsfolk the graph ties together, and the line a villager just said.
 (function () {
   "use strict";
 
@@ -180,12 +181,15 @@
     }
   }
 
-  function selectCharacter(name) {
+  // via: "pick" (a roster chip or a click on a shop: the player walks over and the chat box
+  // opens), "talk" (the player is already there and asked to talk) or "near" (the player
+  // only walked up to them, so the keyboard stays with walking).
+  function selectCharacter(name, via = "pick") {
     S.selected = name;
     renderTown();
     renderAction();
-    $("action-text").focus();
-    if (town3d) town3d.focus([name]);
+    if (via !== "near") $("action-text").focus();
+    if (town3d && via === "pick") town3d.walkTo(name);
   }
 
   // ---------- action box ----------
@@ -416,6 +420,7 @@
     graphView.setData(S.graph, S.characters);
     const lit = (S.graph.highlight || []).length;
     $("graph-note").textContent = lit ? "glowing: what the last reaction recalled" : "who knows whom, and what they saw";
+    if (town3d) town3d.setTies(socialTies());
     updateGossip();
   }
 
@@ -536,10 +541,8 @@
 
   // ---------- gossip in the 3D town ----------
 
-  // Works out, from /api/graph alone, the hops the last reaction's memory travelled between
-  // characters: [{from, to, label}] in order. `highlight` gives the path and the edges give
-  // the tie. Nothing about who is related to whom lives in this file.
-  function gossipHops() {
+  // /api/graph as lookups: which node is which character, and what each node links to.
+  function graphIndex() {
     const castNames = new Map(S.characters.map((c) => [String(c.name).toLowerCase(), c.name]));
     const nameOf = new Map(); // node id -> character name
     const idsOf = new Map(); // character name -> node ids
@@ -563,6 +566,33 @@
       links.set(a, [...(links.get(a) || []), { to: b, label }]);
       links.set(b, [...(links.get(b) || []), { to: a, label }]);
     }
+    return { nameOf, idsOf, labelOf, kindOf, links };
+  }
+
+  // Every pair of townsfolk the graph joins with an edge of its own, and what that edge says:
+  // [{a, b, label}]. In the 3D town only these pairs call on each other, and the label is all
+  // they are shown saying. With an empty graph the list is empty and nobody visits anybody.
+  function socialTies() {
+    const { nameOf } = graphIndex();
+    const pairs = new Map();
+    for (const e of S.graph.edges) {
+      const a = nameOf.get(String(e.source));
+      const b = nameOf.get(String(e.target));
+      if (!a || !b || a === b) continue;
+      const id = [a, b].sort().join("|");
+      const pair = pairs.get(id) || { a, b, labels: [] };
+      const label = Grudge.prettifyLabel(e.label);
+      if (label && !pair.labels.includes(label)) pair.labels.push(label);
+      pairs.set(id, pair);
+    }
+    return [...pairs.values()].map((pair) => ({ a: pair.a, b: pair.b, label: pair.labels.slice(0, 2).join(" · ") }));
+  }
+
+  // Works out, from /api/graph alone, the hops the last reaction's memory travelled between
+  // characters: [{from, to, label}] in order. `highlight` gives the path and the edges give
+  // the tie. Nothing about who is related to whom lives in this file.
+  function gossipHops() {
+    const { nameOf, idsOf, labelOf, kindOf, links } = graphIndex();
 
     // The tie between two characters, read off the graph: a direct edge if there is one,
     // otherwise the shortest route through shared nodes such as a family.
@@ -643,11 +673,16 @@
     }, 8000);
     try {
       const { createTownScene } = await import("./scene.js");
-      town3d = createTownScene($("scene"), $("scene-labels"), { onSelect: selectCharacter });
+      town3d = createTownScene($("scene"), $("scene-labels"), {
+        onSelect: (name) => selectCharacter(name, "pick"),
+        onApproach: (name) => selectCharacter(name, "near"),
+        onTalk: (name) => selectCharacter(name, "talk"),
+      });
       document.body.classList.add("has-3d");
       note.hidden = true;
       measureStage();
       syncScene();
+      town3d.setTies(socialTies());
       updateGossip();
     } catch (err) {
       console.error(err);
@@ -743,6 +778,7 @@
     const text = String(action || "").trim();
     if (S.busy || !character || !text) return;
 
+    const typed = document.activeElement === $("action-text");
     S.busy = true;
     S.selected = character;
     S.turn = { character, action: text, status: "thinking", startedAt: Date.now() };
@@ -750,13 +786,17 @@
     renderAction();
     renderResponse();
     updateGossip(); // clears the arcs of the previous reaction
-    if (town3d) town3d.focus([character]);
+    if (town3d) {
+      town3d.say(null); // and whatever was last said out loud
+      town3d.walkTo(character);
+    }
 
     try {
       const result = await S.client.act(character, text);
       const decision = result && result.decision;
       if (!decision || typeof decision !== "object") throw new Error("The reply had no decision in it.");
       S.turn = { ...S.turn, status: "done", decision };
+      if (town3d && decision.line) town3d.say(character, String(decision.line)); // their own words, over their head
       if (result.event_id != null) {
         S.freshEventId = result.event_id;
         S.awaitingEventId = result.event_id;
@@ -771,7 +811,7 @@
     renderTown();
     renderAction();
     renderResponse();
-    $("action-text").focus();
+    if (typed) $("action-text").focus(); // a quick button leaves the keyboard with walking
     await refresh({ graph: true });
     pollCount = 0;
     schedulePoll();
@@ -797,7 +837,10 @@
       S.freshEventId = null;
       S.awaitingEventId = null;
       renderResponse();
-      if (town3d) town3d.focus([]);
+      if (town3d) {
+        town3d.say(null);
+        town3d.focus([]);
+      }
     } catch (err) {
       S.turn = { character: S.selected || "The town", action: "Reset town", status: "error", error: err.message };
       renderResponse();
@@ -828,6 +871,8 @@
       if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
         ev.preventDefault();
         act(S.selected, $("action-text").value);
+      } else if (ev.key === "Escape") {
+        ev.target.blur(); // hands the keyboard back to walking
       }
     });
     $("btn-refresh").addEventListener("click", () => {

@@ -755,6 +755,123 @@ body:not(.has-3d) .stage-hint {
   font-size: 0.82em;
 }
 
+/* The people in the 3D town: what a villager says out loud, the name one carries when away
+   from their own shop, and the player's marker. Placed and sized by scene.js like the tags. */
+.say,
+.who,
+.you {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+/* A speech bubble. It only ever holds a line the API returned or a tie read off the graph. */
+.say {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  max-width: 17em;
+  margin-top: -0.55em; /* room for the tail */
+  padding: 0.3em 0.8em 0.4em;
+  border-radius: 0.75em;
+  background: #f3e6cc;
+  box-shadow: 0 0.25em 0.8em rgba(0, 0, 0, 0.55);
+  color: #2a1a0c;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  opacity: 0;
+  transition: opacity 350ms;
+}
+
+.say::after {
+  content: "";
+  position: absolute;
+  bottom: -0.35em;
+  left: 50%;
+  width: 0.8em;
+  height: 0.8em;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.say.is-on {
+  opacity: 1;
+}
+
+.say-who {
+  color: #8a4f17;
+  font-size: 0.7em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.say-text {
+  font-size: 0.95em;
+  font-style: italic;
+}
+
+.who {
+  padding: 0.05em 0.55em 0.1em;
+  border-radius: 2em;
+  background: rgba(20, 14, 10, 0.82);
+  color: var(--ink);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.you {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+}
+
+.you-name {
+  padding: 0 0.55em 0.05em;
+  border: 0.1em solid var(--glow);
+  border-radius: 2em;
+  background: rgba(30, 19, 8, 0.9);
+  color: var(--glow);
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.you-hint,
+.you-esc {
+  display: none;
+  order: -1; /* above the name, clear of the figure's head */
+  padding: 0.15em 0.6em 0.2em;
+  border-radius: 0.5em;
+  background: rgba(20, 14, 10, 0.9);
+  box-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+  font-size: 0.95em;
+}
+
+.you.is-near:not(.is-typing):not(.is-quiet) .you-hint,
+.you.is-typing .you-esc {
+  display: block;
+}
+
+.you kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 0.15em;
+  padding: 0 0.3em;
+  border: 0.08em solid var(--glow);
+  border-radius: 0.3em;
+  background: rgba(255, 210, 122, 0.16);
+  color: var(--glow);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
 .mood {
   padding: 0.08rem 0.5rem;
   border: 1px solid currentColor;
