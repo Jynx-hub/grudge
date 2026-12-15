@@ -1,4 +1,4 @@
-"""Grudge demo CLI: load | insult <character> | react <character> | reset.
+"""Grudge demo CLI: load | insult <character> | react <character> | aldous "<question>" | reset.
 
 Run from the repo root with the shared venv:
     ../.venv/bin/python scripts/demo_cli.py load
@@ -21,6 +21,8 @@ def main() -> int:
     react = commands.add_parser("react", help="ask how a character treats the player")
     react.add_argument("character")
     react.add_argument("action", nargs="*", help="what the player does (optional)")
+    aldous = commands.add_parser("aldous", help="ask the Town Historian how the town was built")
+    aldous.add_argument("question", nargs="+")
     commands.add_parser("reset", help="wipe this store")
     args = parser.parse_args()
 
@@ -32,6 +34,7 @@ def main() -> int:
         if args.command == "load":
             events = memory.load_town()
             print(f"Loaded town lore and {events} past events into '{memory.DATASET}'.")
+            print(f"Loaded the build chronicle into '{memory.CHRONICLE}'.")
         elif args.command == "insult":
             who = args.character
             future = grudge.remember(
@@ -46,6 +49,8 @@ def main() -> int:
             action = " ".join(args.action)
             decision = grudge.react(args.character, action) if action else grudge.react(args.character)
             print(decision.model_dump_json(indent=2))
+        elif args.command == "aldous":
+            print(grudge.ask_aldous(" ".join(args.question)).model_dump_json(indent=2))
         elif args.command == "reset":
             memory.reset()
             print(f"Wiped {memory.STORE}")
