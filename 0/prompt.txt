@@ -1,0 +1,5 @@
+[Image #1] can we make this only appear when your activily talking or else its hidden
+
+---
+
+commit these changes
