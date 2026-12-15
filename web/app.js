@@ -19,13 +19,14 @@
   const POLL_LIMIT = 60; // stop waiting on a stuck event after ~3 minutes
   const ENTIRE_URL = "https://entire.com/gh/Jynx-hub/grudge"; // where the build's checkpoints can be read
 
-  // Player-side shortcuts. `target` pins the action to one character.
+  // Player-side shortcuts, each said to the selected townsperson. The potion sends the API's own
+  // `amnesia` keyword, the same as typing it: whoever it is given to drinks it, and only they forget.
   const QUICK = [
     { id: "insult", icon: "🗯️", label: "Insult", say: "I insult you to your face: your work is worthless garbage." },
     { id: "buy", icon: "🪙", label: "Buy", say: "I'd like to buy something. What will it cost me?" },
     { id: "apologize", icon: "🙏", label: "Apologize", say: "I'm truly sorry for how I behaved. I apologize." },
     { id: "favor", icon: "🤝", label: "Do a favor", say: "I do you a favor: I spend the morning helping in your shop, free of charge." },
-    { id: "potion", icon: "🧪", label: "Drink amnesia potion", target: "Wenna", say: "I buy the amnesia potion from Wenna and drink it." },
+    { id: "potion", icon: "🧪", label: "Give amnesia potion", say: "amnesia", needs: "pick a townsperson to give the potion to" },
   ];
 
   const S = {
@@ -229,20 +230,21 @@
     quick.replaceChildren();
     for (const q of QUICK) {
       if (q.id === "buy" && who && who.townsfolk) continue; // they keep no shop
-      const target = q.target ? findCharacter(q.target) : who;
       quick.append(
         el(
           "button",
           {
             type: "button",
             class: `btn btn-quick quick-${q.id}`,
-            disabled: S.busy || !target,
-            title: target ? `${target.name}: “${q.say}”` : "",
-            onclick: () => act(target.name, q.say),
+            disabled: S.busy || (!who && !q.needs), // with `needs`, a press with nobody picked says so
+            title: who ? `${who.name}: “${q.say}”` : q.needs || "",
+            onclick: () => {
+              if (who) act(who.name, q.say);
+              else $("action-target").textContent = q.needs;
+            },
           },
           el("span", { class: "quick-icon", text: q.icon }),
-          el("span", { text: q.label }),
-          q.target ? el("span", { class: "quick-target", text: q.target }) : null
+          el("span", { text: q.label })
         )
       );
     }

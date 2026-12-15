@@ -110,7 +110,9 @@ The quick buttons send a fixed player line through the same `POST /api/act`:
 | Buy | selected | `I'd like to buy something. What will it cost me?` |
 | Apologize | selected | `I'm truly sorry for how I behaved. I apologize.` |
 | Do a favor | selected | `I do you a favor: I spend the morning helping in your shop, free of charge.` |
-| Drink amnesia potion | `Wenna` | `I buy the amnesia potion from Wenna and drink it.` |
+| Give amnesia potion | selected | `amnesia` |
+
+"Give amnesia potion" sends the API's own `amnesia` keyword, exactly as typing `amnesia` does: the selected townsperson drinks it and only they forget. With nobody selected it shows a hint and sends nothing.
 
 "Reset town" needs two presses and calls `POST /api/reset`.
 
