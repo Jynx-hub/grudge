@@ -105,8 +105,8 @@
   }
 
   function moodChip(mood) {
-    const text = String(mood || "unknown").toLowerCase();
-    const cls = KNOWN_MOODS.includes(text) ? text : "unknown";
+    const text = String(mood || "neutral").toLowerCase();
+    const cls = KNOWN_MOODS.includes(text) ? text : "neutral";
     return el("span", { class: `mood mood-${cls}`, text });
   }
 
