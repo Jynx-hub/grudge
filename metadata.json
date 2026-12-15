@@ -3,7 +3,7 @@
   "checkpoint_id": "01M9XYN07RES4XR1BWT5AW0441",
   "strategy": "manual-commit",
   "branch": "ShopTownsfolk",
-  "checkpoints_count": 2,
+  "checkpoints_count": 6,
   "files_touched": [
     ".gitignore",
     "data/town_lore.md",
@@ -32,14 +32,21 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": "/1/prompt.txt"
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 22,
-    "cache_creation_tokens": 65844,
-    "cache_read_tokens": 838833,
-    "output_tokens": 4371,
-    "api_call_count": 11
+    "input_tokens": 38,
+    "cache_creation_tokens": 125635,
+    "cache_read_tokens": 1394436,
+    "output_tokens": 6150,
+    "api_call_count": 19
   },
   "redaction": {
     "replacements": 2,
