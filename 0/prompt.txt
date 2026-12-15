@@ -1,0 +1,22 @@
+You are resolving an in-progress git merge in this worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-merge, branch main). Commit 1ce4bfb (the committed tip of the core-next branch at the time this merge started) is being merged into main with --no-commit. Conflicts are in: grudge/__init__.py, grudge/memory.py, tests/test_persistence.py, .claude/handoffs/grudge-build.md. Do NOT touch the other worktrees ../grudge or ../grudge-core. Do not push. Do not run the metered tests.
+
+Resolution plan (keep ALL functionality from both sides):
+1. grudge/__init__.py: keep both export sets: the Aldous exports (ChronicleAnswer, ask_aldous from grudge.historian) AND core-next's exports (apologize, drink_amnesia, favor, etc.), plus Decision, flush, react, remember. __all__ lists all of them.
+2. grudge/memory.py:
+   - _cognify: keep main's cognify call with ontology_file_path=str(ONTOLOGY) AND custom_prompt=ontology.extraction_prompt(ONTOLOGY), then call await _seal() (core-next).
+   - _recall: take core-next's version (per-recall throwaway sessions, session_id parameter, feedback_influence=FEEDBACK_INFLUENCE, _drop_session). Also KEEP main's _characters() helper, because _gossip_targets uses it (it reads Character entities from the graph via the ontology is_a chain; do not replace it with hard-coded names). Also keep main's guard against Cognee "system" status markers: fold it into core-next's _recall so results with source == "system" are filtered out and MemoryNotReady is raised when only markers come back (check that MemoryNotReady and every caller still work; keep the returned shape the same as what callers expect).
+   - remember: keep the amends code (core-next _amend/amend after remember), and keep main's failure reporting and exit-hook re-registration (future.add_done_callback(_report_failure); atexit.unregister/register _flush_at_exit), while passing on_status to _remember as core-next does.
+   - Make sure imports are complete (uuid4, FEEDBACK_INFLUENCE, etc.) and there are no leftover conflict markers anywhere (grep for <<<<<<<, =======, >>>>>>>).
+3. tests/test_persistence.py: prefer core-next's harness-based version, but keep it runnable the same way as before (../.venv/bin/python tests/test_persistence.py [--reuse]).
+4. .claude/handoffs/grudge-build.md: keep both sides' notes.
+5. server.py must serve the web/ folder (the 3D UI) at / and match the UI contract in web/README.md: /api/graph highlight is the ordered path of the gossip behind the latest decision (event id first if available, then the teller(s), ending at the character who reacted); characters in /api/state may optionally carry wares: [{item, base_price}]. Check this and make small fixes if needed.
+6. Verify with ../.venv/bin/python -m py_compile on all Python files, and ../.venv/bin/python -c "import grudge, server" (run from the repo root with PYTHONPATH=.).
+7. Commit the merge with this exact message (a merge commit, both parents):
+
+Merge core-next into main
+
+Decision: the ontology drives extraction AND shared Character descriptions are sealed after cognify, so a villager's event never leaks through a shared node; rejected: per-villager datasets / unsealed shared nodes.
+
+Why: the ontology makes Cognee extract Character, Family, Event and Grudge with the town's own relationship names, while sealing strips the one shared description Cognee keeps per entity, which differently scoped records would otherwise overwrite and expose to every villager. Per-villager datasets were rejected because each gets its own graph, so a family tie and an event could not meet in one traversal; unsealed shared nodes were rejected because they leak what only some villagers were told.
+
+Then print: git log --oneline -1, git status --short, and a summary of how each conflict was resolved.
