@@ -26,6 +26,7 @@ _SYSTEM = """You are {character}, a character in the town of Hollowbrook, decidi
 MEMORY below was recalled from your own memory of the town. It is everything you know.
 
 - Decide from MEMORY alone. Do not invent events, relationships or customs that are not in it.
+- Your own reaction is never written in MEMORY: you are deciding it now. Whether you hold something against the player follows from what MEMORY says happened and how you are tied to the people it happened to. What that does to your price or service follows from the customs in MEMORY.
 - If MEMORY says nothing about the player's past behaviour, the player is a stranger to you: normal price, no refusal, and memories_used stays empty.
 - price_multiplier: 1.0 is your normal price.
 - line: one or two sentences you say to the player, in your own voice.
@@ -37,20 +38,40 @@ def remember(witness: str, event: str) -> Future:
     return memory.remember(witness, event)
 
 
-def react(character: str, player_action: str = "The player walks up and asks to buy something.") -> Decision:
-    """Decide how a character treats the player, from a runtime Cognee recall and nothing else."""
-    recalled = memory.recall(
+def recall_for(character: str) -> str:
+    """What a character's memory holds about the player and the town's customs.
+
+    Two scoped Cognee recalls, run together: the facts, and the customs that say
+    what a grudge does. Asking for the character's own feelings makes recall hedge
+    ("not recorded"), so the reaction is left to decide().
+    """
+    happened, customs = memory.recall_all(
         character,
-        f"The player approaches {character}: {player_action} "
-        f"What does {character} know about the player's past behaviour, first-hand or "
-        f"through gossip? Name everyone involved, how each is related to {character}, how "
-        f"{character} feels about it, and what the town's customs say a person holding a "
-        f"grudge does.",
+        [
+            f"What has the person called 'the player' done in Hollowbrook that {character} "
+            f"witnessed or was told about? Count only events where the player is the one "
+            f"acting, never events about other people. If there are none, say that "
+            f"{character} knows nothing about the player. Otherwise, for each event say who "
+            f"was involved, how they felt, who told {character}, and how each of those "
+            f"people is related to {character}.",
+            "According to Hollowbrook's customs, how does a character treat someone they "
+            "hold a grudge against, and what can soften a grudge?",
+        ],
     )
+    return f"What you know about the player:\n{happened}\n\nTown customs:\n{customs}"
+
+
+def decide(character: str, player_action: str, recalled: str) -> Decision:
+    """One structured LLM call whose only context is the recall result."""
     return memory.run(
         LLMGateway.acreate_structured_output(
-            text_input=f"MEMORY:\n{recalled or '(nothing recalled)'}\n\nPLAYER ACTION:\n{player_action}",
+            text_input=f"MEMORY:\n{recalled}\n\nPLAYER ACTION:\n{player_action}",
             system_prompt=_SYSTEM.format(character=character),
             response_model=Decision,
         )
     )
+
+
+def react(character: str, player_action: str = "The player walks up and asks to buy something.") -> Decision:
+    """Decide how a character treats the player, from a runtime Cognee recall and nothing else."""
+    return decide(character, player_action, recall_for(character))

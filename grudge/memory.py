@@ -186,6 +186,15 @@ def recall(character: str, question: str) -> str:
     return run(_recall_text(character, question))
 
 
+async def _recall_all(character: str, questions: list[str]) -> list[str]:
+    return list(await asyncio.gather(*(_recall_text(character, q) for q in questions)))
+
+
+def recall_all(character: str, questions: list[str]) -> list[str]:
+    """Several scoped recalls at once, so they cost one recall's wait."""
+    return run(_recall_all(character, questions))
+
+
 async def _reset() -> None:
     async with _write_lock:
         await cognee.prune.prune_data()
