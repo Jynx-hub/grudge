@@ -1,0 +1,10 @@
+You are in the grudge repo, worktree grudge-Trails, branch Trails (one commit ahead of main: 29c11b9 "Show when an apology or favor has run Cognee improve", already pushed). Deadline 4:30 PM PT; be completely finished by 4:05 PM PT. Never put secrets or tokens in files, commits or output. Never mention Krowe, Humming or JarvisOS anywhere. Do not ask questions; decide and proceed.
+
+Trails are now ENABLED for gh/Jynx-hub/grudge on entire.com (earlier attempts failed only because they were off).
+
+1) Run the offline tests (tests/test_server.py, tests/test_dev_api.py, tests/test_safe_paths.py) and fix anything broken. Don't run the full metered suite.
+2) Create an Entire Trail for branch Trails in project gh/Jynx-hub, repo gh/Jynx-hub/grudge (see `entire trail create --help`), intent: "Make Grudge's memory learn: amends call Cognee improve and the UI shows it". Mark it ready for review so the review agent runs (`entire trail ready`, `rerun-review` if needed). Poll `entire trail finding` for up to ~12 minutes.
+3) Fix at least one real finding in a new commit, push, and reply to/resolve that finding via the CLI. If no findings appear by 3:58 PM PT, leave a trail comment summarizing the change and proceed.
+4) Merge the Trail into main (`entire trail merge` if it works; otherwise from ../grudge-merge: `git merge Trails` and `git push origin main`). Then `entire repo mirror resync gh/Jynx-hub/grudge`. Then from ../grudge-merge run `make serve-refresh`.
+
+At the end print and write to ../trails-report.md: Trail number/ID and URL, the finding fixed and its commit SHA, test results, final main SHA. Finally: touch ../.done-trails
