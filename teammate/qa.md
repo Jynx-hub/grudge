@@ -1,6 +1,9 @@
-# QA break-testing (main at e9c4913)
+# QA break-testing (main at 5a64660, the walkable town)
 
-**What was tested:** the UI in `?mock=1` mode, driven in a browser. The real backend was **not run** (no `../.env` or `../.venv` on this machine). Items marked *code* come from reading `server.py`, `grudge/memory.py` and `grudge/sdk.py`, and still need a live check.
+**What was tested:** the UI in `?mock=1` mode, driven in a browser. The first pass was at `e9c4913`. This pass, at `5a64660`, adds the new walkable 3D town.
+- The real backend was **not run**, because this machine has no `../.env` or `../.venv`.
+- Items marked *code* come from reading `server.py`, `grudge/memory.py` and `grudge/sdk.py`, and still need a live check.
+- `server.py` and `grudge/` haven't changed since `e9c4913`, so bugs 1 to 4 still apply. Bug 1's button is still unchanged on `5a64660`.
 
 ## Bugs, most severe first
 
@@ -27,8 +30,15 @@
 - Why: without `?mock=0`, a backend that is down or slower than 4 s at page load switches the UI to mock. A MOCK banner shows.
 - **Demo rule: open `http://localhost:8000/?mock=0`.**
 
-### 5. Cosmetic (seen in mock)
-- Name plates in the 3D town overlap at 1440x900 and 1280x720; Oswin's and Hilda's are partly hidden.
+### 5. The reaction card can show a different character than the one you're facing (walkable town, minor)
+- Steps: insult Oswin, then click Mara's chip.
+- Result: **Your move** says "facing Mara", but the reaction card above still shows Oswin's last line and price.
+- Risk: on stage, someone could misread whose price is showing.
+- **Demo rule:** act right after choosing a character, so the card updates to them.
+
+### 6. Cosmetic (seen in mock)
+- **Walkable town:** a speech bubble near the right edge is cut off behind the memory log at 1440x900. Oswin's line ran off the edge.
+- **Walkable town:** at 1280x720, the large character emblems in the sky cover the top of the scene.
 - A very long word with no spaces is cut off in **Memories used**.
 
 ## Passed in mock mode
@@ -37,6 +47,14 @@
 - Switching character while one is thinking does not mix up the reply.
 - HTML typed as input shows as text.
 - Reset needs two presses and returns all prices to 1.0.
+- No console errors.
+
+**Walkable town (5a64660):**
+- The 3D town loads. The chat box stays hidden until you pick someone.
+- Typing W, A, S or D in the chat box or the Aldous box types letters, without moving the player.
+- Escape closes the chat box. Escape inside the Aldous box leaves that panel open.
+- Walking off while a character is thinking still shows their reply in the card, and the line appears as a speech bubble.
+- **Reset town** is disabled while a reply is pending.
 - No console errors.
 
 ## Not tested yet
