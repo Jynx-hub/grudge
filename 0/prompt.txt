@@ -1,0 +1,26 @@
+Read CLAUDE.md and .claude/handoffs/grudge-build.md. Hard rules: nothing hard-coded (no names, relationships, prices or reactions in code), and all reactions come from Cognee recall. Commit after each working step. When you make a non-obvious design choice, put the decision and the reason in the commit message.
+
+You are in the worktree ../grudge-core on branch core-next. Do NOT touch ../grudge or ../grudge-ui. Never read or print ../.env or any secret. Never commit .env, .cognee* stores or secrets. Steven has approved running the tests and loads (metered OpenAI calls) needed for this task. The graph store is single-writer: never run two processes against the same store at once. Use GRUDGE_STORE to keep test stores separate if needed.
+
+Do these in order, keeping each small:
+1. tests/test_isolation.py: after the insult to Mara (reuse the persistence test's store/approach, --reuse to skip the ~65 s load when the store is already loaded), react("Hilda"), who is Bram's rival with no tie to Mara, must NOT refuse and must have price_multiplier <= 1.1. Also react("Oswin"), who witnessed it, should be wary or higher. If isolation fails, fix the scoping in memory.py (per-character node sets / who was told) rather than the test.
+2. tests/test_cognee_off.py: prove memory is load-bearing. With Cognee recall unavailable (e.g. an empty or reset store, or monkeypatched search returning nothing), react("Bram") has no grudge context and returns a neutral 1.0 decision or a clear error. Document in the test docstring that this shows the app has nothing to go on without Cognee.
+3. improve: grudge.apologize(character, text) and grudge.favor(character, text) record the apology or favor as an event the character witnesses and use Cognee's improve/feedback mechanism if this Cognee version (1.6.x) has one (check the installed package API). Otherwise remember plus re-cognify. A following react() should soften (a lower multiplier than before). Add tests/test_improve.py.
+4. forget: grudge.drink_amnesia(character) uses Cognee's forget/delete for that character's node set/data so their grudge is gone (react returns ~1.0). Wenna sells the potion per the lore. Add tests/test_forget.py.
+5. server.py: FastAPI app implementing exactly this contract and serving the static web/ folder at / if present:
+   POST /api/act {character, action} -> {decision:{price_multiplier, refuse, line, memories_used}, event_id}
+   GET /api/state -> {characters:[{name, role, emoji, price_multiplier, mood}], events:[{id,text,status}]}
+   GET /api/graph -> {nodes:[{id,label,type}], edges:[{source,target,label}], highlight:[ids]}
+   POST /api/reset
+   /api/act maps actions (insult / buy / apologize / favor / amnesia / free text) to the SDK. remember is non-blocking, and /api/state reports event status pending/cognifying/stored. /api/graph returns nodes and edges from the Cognee graph (not hard-coded) and highlight = the characters cited in the latest decision's memories path. mood comes from price_multiplier/refuse. Character names/roles/emoji for /api/state should come from the data files or the graph, not code constants. Add uvicorn and fastapi to requirements.txt, and add a `make run` or a README line to start it. The UI branch may later add web/; do not create web/ yourself.
+Run every test and fix failures. Make sure .gitignore covers all test/demo stores. Stop when all pass and summarize what you built, test results, and any design decisions.
+
+---
+
+<task-notification>
+<task-id>b53t08zph</task-id>
+<tool-use-id>toolu_01GvePgJidoLYaH3jssTsY4c</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-core/20e5eb73-84ba-43ef-9cef-99732c71d960/tasks/b53t08zph.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the persistence test from a fresh test store (loads the town, records the insult, checks Bram)" completed (exit code 0)</summary>
+</task-notification>
