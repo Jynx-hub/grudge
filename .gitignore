@@ -15,3 +15,5 @@ node_modules/
 .DS_Store
 # a rendered LaunchAgent (the template is scripts/*.plist.template)
 *.plist
+.grudge_tuning.json
+.grudge_tuning.json.part

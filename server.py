@@ -33,7 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import grudge
-from grudge import memory, town
+from grudge import dev_api, memory, town
 
 WEB = Path(__file__).resolve().parent / "web"
 # Asking every character once at startup shows each one's standing straight
@@ -274,6 +274,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Grudge", lifespan=lifespan)
+app.include_router(dev_api.router)  # the Dev Console's /api/dev routes; they read, the game is unchanged
 
 
 @app.post("/api/act")

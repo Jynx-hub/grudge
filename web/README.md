@@ -50,6 +50,20 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 | `people.js` | The low-poly figures (ES module, imports Three.js) and their standing, walking and talking poses. A figure's looks come from the same name hash. |
 | `graph.js` | Force-directed gossip graph on a 2D canvas. Draws whatever `/api/graph` returns. |
 | `mock.js` | Fake backend. Fetched only in mock mode. All mock data stays in this file. |
+| `dev.html`, `dev.js`, `dev.css` | The Dev Console, a second page at `/dev.html` (see below). It loads `api.js` and `graph.js` and shares nothing else with the game page. |
+| `dev-mock.js` | Fake `/api/dev/*` answers. Fetched only by the Dev Console in mock mode. |
+| `cast/<name>.svg` | Portrait mockups for the Dev Console, one per character, named after the character in lower case (`mara.svg`). A character with no file shows their initial instead. Art only: nothing about a character's behaviour is read from here. |
+| `samples/saltmarsh_lore.md` | A second sample world for the Dev Console's "Your world" tab. Never loaded into Cognee. |
+
+## Dev Console
+
+`/dev.html` is the game developer's page: tune the NPCs, see what each one knows, copy the integration code, preview a lore file. It takes the same URL switches as the game (`?mock=1`, `?mock=0`, `?api=`), and `#tune`, `#inspect`, `#connect` or `#world` opens a tab directly. The game page does not link to it and does not change.
+
+- The cast comes from `/api/state` and the ties from `/api/graph`, like the game. The tie checkboxes under "Gossip spread" are the edge labels found between cast members in that graph (directly, or through a shared family node); none are listed in the frontend.
+- The tuning, the per-character scope and the world preview come from `/api/dev/*` (`grudge/dev_api.py`). Moving a knob saves the tuning with `PUT /api/dev/tuning` and shows the rules text that comes back.
+- **The projection is arithmetic in the browser, not a Cognee recall**, and it is labelled as such. It walks the graph's ties by the knobs (hops, pass-on chance, chosen ties) to show who an insult would reach. With no ties picked it follows every tie, because the page cannot tell a friend from a rival.
+- Nothing here changes the game: the tuning is not published to Cognee, and "Load into Cognee" is disabled.
+- In mock mode the rules text, the remembered events and the world preview are fake copies in `dev-mock.js`, each prefixed `MOCK`. The mock cannot read a lore file, so it always previews the Saltmarsh sample and says so.
 
 ## API contract the UI expects
 

@@ -150,4 +150,5 @@
   };
 
   Grudge.ApiError = ApiError;
+  Grudge.request = request; // for dev.js, so the Dev Console's routes share ?api= and the error handling
 })();
