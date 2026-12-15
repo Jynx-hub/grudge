@@ -1,0 +1,35 @@
+Work only in this worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-DepFix, branch DepFix, from main). Never read or print ../.env and never put secrets in output or commits. DO NOT modify the shared venv ../.venv. The always-on server and another session are using it right now. Don't touch port 8000, ../grudge-live, or the live store.
+
+Goal: make `snyk test --file=requirements.txt` report 0 open issues, without breaking Grudge. Deadline: be finished by 3:50 PM PT. If you're not done by then, stop and commit what's safe.
+
+Current scan (171 deps, 17 issues). They're all transitive deps of cognee:
+- orjson 3.13.0: 2 critical, 1 high, 1 medium
+- litellm 1.113.5: 4 high/medium, 1 low
+- httpx 0.29.0: 1 high, 1 medium
+- gunicorn 23.0.0: medium (fix in 27.0.0)
+- pillow 13.0.0, pyyaml 6.0.5, loguru 0.7.3, setuptools 84.2.1: medium
+
+Sai's report on the origin/snyk-report branch (teammate/) says there's no safe bump for some of these. Read it.
+
+Steps:
+1. Make an isolated venv: `python3 -m venv .venv-depfix` in this worktree, then `.venv-depfix/bin/pip install -r requirements.txt`. Add .venv-depfix to .gitignore.
+2. Run `snyk test --file=requirements.txt --command=.venv-depfix/bin/python --json` to get the fixed-in versions. The snyk CLI is in /opt/homebrew/bin and already authenticated.
+3. For each vulnerable package, pin the lowest fixed version in requirements.txt (as a direct pin or constraint) only if pip resolves it alongside cognee 1.6.13 and the app still works. Use `pip install --dry-run`, then install into .venv-depfix.
+4. Verify in .venv-depfix:
+   - `python -c "import cognee, server"` (or the equivalent)
+   - the fast offline tests, e.g. tests that don't call the LLM
+   - one real smoke test on a TEST store (never the live store): run the server on port 8010 with GRUDGE_STORE pointed at a temp copy of a test store, insult Mara, and confirm Bram goes to 2.0x. That call is metered; keep it to one run.
+5. For anything with no fix, or whose fix breaks cognee: add a `.snyk` policy ignore for that exact issue ID, with a one-line honest reason (e.g. "no upstream fix; transitive via cognee; not reachable: app binds 127.0.0.1, no gunicorn") and an expiry of 2027-01-15. Then document every upgrade and every ignore in SECURITY.md (a short table).
+6. Re-run snyk test with the new venv and confirm 0 open issues. Also run `snyk code test`; if it says Snyk Code isn't enabled, just note that.
+7. Commit. If everything passed, merge into main: `git -C ../grudge-merge pull --ff-only origin main && git -C ../grudge-merge merge --no-edit DepFix && git -C ../grudge-merge push origin main`. Don't run serve-refresh and don't touch ../.venv. If tests failed, don't merge; report instead.
+8. Run `touch ../.done-depfix`, then print a summary: the packages upgraded, the issues ignored and why, the before/after snyk counts, the test results, and the exact pip command needed to bring ../.venv in line later.
+
+---
+
+<task-notification>
+<task-id>butexg9rj</task-id>
+<tool-use-id>toolu_01DeY3H3FjJSsw7nGkSz7yEX</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-DepFix/c0ab32af-bc77-492a-b8ea-50f315ffdd2a/tasks/butexg9rj.output</output-file>
+<status>completed</status>
+<summary>Background command "Create the isolated Python 3.12 venv and install requirements into it" completed (exit code 0)</summary>
+</task-notification>
