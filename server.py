@@ -67,7 +67,7 @@ def _character(name: str) -> str:
 def _mood(decision: grudge.Decision | None) -> str:
     """A display label for a decision. Bands on the decided price; nothing per character."""
     if decision is None:
-        return "unknown"  # nobody has asked this character yet
+        return "neutral"  # nobody has asked this character yet
     if decision.refuse:
         return "banned"
     if decision.price_multiplier >= 1.5:
