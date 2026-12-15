@@ -1626,3 +1626,110 @@ body:not(.has-3d) .stage-hint {
     transition: none !important;
   }
 }
+
+/* ---------- shop, purse, satchel ---------- */
+.purse {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  color: var(--gold);
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.shop {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.shop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+}
+
+.shop-note {
+  color: var(--ink-mute);
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+.shop-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.18rem 0;
+  font-size: 0.95rem;
+}
+
+.shop-price {
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-price.is-up {
+  color: var(--hostile);
+}
+
+.shop-price.is-down {
+  color: var(--calm);
+}
+
+.shop-buy {
+  padding: 0.2rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.satchel {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.86rem;
+}
+
+.satchel-items {
+  color: var(--ink-dim);
+}
+
+.satchel-empty {
+  color: var(--ink-mute);
+  font-style: italic;
+}
+
+.receipt {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 0.6rem;
+  color: var(--ink-dim);
+  font-size: 0.95rem;
+}
+
+.receipt-sold {
+  color: var(--calm);
+}
+
+.receipt-short,
+.receipt-refused {
+  color: var(--hostile);
+}
+
+.chip-folk {
+  color: var(--ink-mute);
+  font-size: 0.72rem;
+  font-weight: 400;
+  font-style: italic;
+}

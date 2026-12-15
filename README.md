@@ -107,3 +107,23 @@ Use the grudge tools to ask what Bram remembers about the player.
 **Test.** `../.venv/bin/python tests/test_mcp.py --reuse` starts the server over stdio with the MCP client SDK, lists the tools, reads the graph and makes one scoped recall (metered) on the loaded test store; `GRUDGE_STORE=/path` picks another loaded store.
 
 The store is single-writer, so do not run the MCP server and `make run` on the same store at once. The protocol owns stdout, so everything Cognee logs goes to stderr.
+
+## Dev Console
+
+`make run` (or the always-on server above), then open `http://localhost:8000/dev.html`. It is the game developer's side of Grudge, on its own page next to the game, with Hollowbrook as the sample world:
+
+- **Tune.** Difficulty presets and knobs for grudge strength, gossip spread, reaction rate and how much an NPC weighs. The knobs are `grudge/tuning.py`'s `Tuning`, and they render to a `## Gossip rules` lore section: customs the characters would recall from the graph, never if-statements in `react`. A projection shows who would hear an insult along the ties in `/api/graph`.
+- **Inspect.** What one character witnessed, was told, and missed: the one shared graph, scoped per character.
+- **Connect.** Copy-paste SDK, HTTP, JavaScript and MCP snippets.
+- **Your world.** Paste a lore file and see the cast and sections Grudge reads from it (`web/samples/saltmarsh_lore.md` is a second sample world).
+
+**It is a placeholder for now and does not change the game.** A tuning is saved to `.grudge_tuning.json` (`GRUDGE_TUNING=/path` picks another file) and rendered, but not published to Cognee; a second world is previewed, but not loaded. None of the routes below calls the LLM.
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /api/dev/tuning` | | `{tuning, presets, rules, current_rules, published: false}` |
+| `PUT /api/dev/tuning` | a `Tuning` | the same, after saving |
+| `GET /api/dev/scope/{character}` | | `{witnessed, heard, missed, nodes: {lore, own, graph}}` |
+| `POST /api/dev/world/preview` | `{lore}` | `{title, characters, checks, ready, load}` |
+
+`../.venv/bin/python tests/test_dev_api.py` checks them offline (no store, nothing billed). With no backend, `web/dev.html?mock=1` runs on `web/dev-mock.js`, labelled MOCK throughout.

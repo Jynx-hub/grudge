@@ -30,6 +30,8 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 - **A town, not a row of stalls.** A cobbled plaza round the well, one open-fronted shop per character in `/api/state` (in that order, on an arc along the north side), houses behind and beside them, a road in from the south gate, lamps and a fence. The streets depend on how many shops there are, never on whose they are.
 - **People in the buildings.** Each shopkeeper is a low-poly figure standing behind their own counter. Over the roof is the shop's sign: the character's emoji in a **mood ring** (calm green, wary amber, hostile red, banned grey with an X), a name plate, and a **price tag** with the current multiplier. Walk up to a shop and its roof fades so you can see inside. You can step in through the doorway beside the counter.
 - **You.** The figure with the gold ring at its feet is the player. **WASD or the arrow keys** walk, Shift runs, and the camera rides behind. Keys steer relative to the camera. Walls, counters, the well and the fence stop you. Drag to orbit, scroll to zoom.
+- **Townsfolk.** Characters listed under `## Townsfolk` in the lore (`townsfolk: true` in `/api/state`) keep no shop. They stand about the square with their sign over their head, wander it now and then, and are talked to exactly like a keeper. Their ties to the keepers come from the graph like everyone else's.
+- **Buying.** Facing a keeper with wares, the chat box lists their shelf with an estimated price (base × their last multiplier). **Buy** calls `POST /api/buy`: a fresh Cognee recall decides whether they sell and at what multiplier, and the server takes whole coins from the purse (`grudge/purse.py`, a JSON file that survives a restart; reset gives a newcomer's 30 coins back). Coins are in the top bar, the satchel under the shelf, and the sale under the keeper's line.
 - **Talking.** Walk up to a villager and they become the one you are facing, the same selection a roster chip makes. They turn to you, or turn their back if their mood is `banned`. The chat box is hidden while you walk around: **E** opens it, and **Esc** or a walking key closes it and hands the keyboard back to walking. A click on a shop or a roster chip walks you there. The quick buttons work from anywhere: you walk over while the villager thinks. The line they answer with shows in a bubble over their head as well as in the reaction card.
 - **Villagers calling on each other.** Every so often a keeper walks round their counter and over to another's shop, and a bubble shows the tie between the two. Only pairs that `/api/graph` joins with an edge do this, and the bubble is that edge's label (`cousin of`). With an empty graph nobody visits anybody. Off under `prefers-reduced-motion`.
 - **Gossip:** when a reaction comes back, the camera frames the path, glowing particles travel along an arc from the character the memory came from to the character who reacted, and the arc is labelled with the tie between them, for example `cousin of`. The one who told then walks over to the one who was told. The arc stays, with a slow stream along it, until the next action. A reaction that used only its own memories gets a spiral around that character's sign instead.
@@ -50,14 +52,31 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 | `people.js` | The low-poly figures (ES module, imports Three.js) and their standing, walking and talking poses. A figure's looks come from the same name hash. |
 | `graph.js` | Force-directed gossip graph on a 2D canvas. Draws whatever `/api/graph` returns. |
 | `mock.js` | Fake backend. Fetched only in mock mode. All mock data stays in this file. |
+| `dev.html`, `dev.js`, `dev.css` | The Dev Console, a second page at `/dev.html` (see below). It loads `api.js` and `graph.js` and shares nothing else with the game page. |
+| `dev-mock.js` | Fake `/api/dev/*` answers. Fetched only by the Dev Console in mock mode. |
+| `cast/<name>.svg` | Portrait mockups for the Dev Console, one per character, named after the character in lower case (`mara.svg`). A character with no file shows their initial instead. Art only: nothing about a character's behaviour is read from here. |
+| `samples/saltmarsh_lore.md` | A second sample world for the Dev Console's "Your world" tab. Never loaded into Cognee. |
+
+## Dev Console
+
+`/dev.html` is the game developer's page: tune the NPCs, see what each one knows, copy the integration code, preview a lore file. It takes the same URL switches as the game (`?mock=1`, `?mock=0`, `?api=`), and `#tune`, `#inspect`, `#connect` or `#world` opens a tab directly. The game page does not link to it and does not change.
+
+- The cast comes from `/api/state` and the ties from `/api/graph`, like the game. The tie checkboxes under "Gossip spread" are the edge labels found between cast members in that graph (directly, or through a shared family node); none are listed in the frontend.
+- The tuning, the per-character scope and the world preview come from `/api/dev/*` (`grudge/dev_api.py`). Moving a knob saves the tuning with `PUT /api/dev/tuning` and shows the rules text that comes back.
+- **The projection is arithmetic in the browser, not a Cognee recall**, and it is labelled as such. It walks the graph's ties by the knobs (hops, pass-on chance, chosen ties) to show who an insult would reach. With no ties picked it follows every tie, because the page cannot tell a friend from a rival.
+- Nothing here changes the game: the tuning is not published to Cognee, and "Load into Cognee" is disabled.
+- In mock mode the rules text, the remembered events and the world preview are fake copies in `dev-mock.js`, each prefixed `MOCK`. The mock cannot read a lore file, so it always previews the Saltmarsh sample and says so.
 
 ## API contract the UI expects
 
 ```
 POST /api/act    {character, action}
               -> {decision: {price_multiplier, refuse, line, memories_used: [str]}, event_id}
-GET  /api/state -> {characters: [{name, role, emoji, price_multiplier, mood}],
-                    events: [{id, text, status}]}
+POST /api/buy    {character, item}
+              -> {decision, sale: {item, base_price, price, sold, reason: "sold"|"short"|"refused"},
+                  player: {coins, satchel: [{item, count}]}}
+GET  /api/state -> {characters: [{name, role, emoji, wares, townsfolk, price_multiplier, mood}],
+                    events: [{id, text, status}], player: {coins, satchel: [{item, count}]}}
 GET  /api/graph -> {nodes: [{id, label, type}], edges: [{source, target, label}],
                     highlight: [node ids]}
 POST /api/reset

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Hilda, guard captain: design mockup">
+<rect width="96" height="96" fill="#DCE3EA"/>
+<path d="M14 96C14 76 28 65 48 65s34 11 34 31z" fill="#8C949C"/>
+<path d="M34 96V68c4-2 9-3 14-3s10 1 14 3v28z" fill="#2F4E78"/>
+<path d="M48 74l5 5-5 9-5-9z" fill="#D9B24A"/>
+<rect x="42" y="52" width="12" height="16" fill="#D8AE8E"/>
+<circle cx="48" cy="42" r="15" fill="#EDC6A8"/>
+<path d="M31 42c0-12 7-20 17-20s17 8 17 20h-5c-2-4-6-6-12-6s-10 2-12 6z" fill="#9AA3AD"/>
+<rect x="46" y="34" width="4" height="15" fill="#9AA3AD"/>
+<path d="M31 42h5v8l-5-3zM65 42h-5v8l5-3z" fill="#7D8690"/>
+<rect x="46.5" y="14" width="3" height="9" fill="#A33B32"/>
+</svg>
