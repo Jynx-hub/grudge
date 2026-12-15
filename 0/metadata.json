@@ -1,0 +1,84 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y1S7T8F06FM62BBRVWMBRS",
+  "session_id": "fa09b206-1fcf-40ae-bf5c-667e90363c6e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T23:49:41.101693Z",
+  "branch": "GTA",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "web/README.md",
+    "web/app.js",
+    "web/scene.js"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "25bb50c9314f",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 64,
+    "cache_creation_tokens": 123553,
+    "cache_read_tokens": 3474468,
+    "output_tokens": 22825,
+    "api_call_count": 31
+  },
+  "session_token_usage": {
+    "input_tokens": 64,
+    "cache_creation_tokens": 123553,
+    "cache_read_tokens": 3474468,
+    "output_tokens": 22825,
+    "api_call_count": 31
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01GeRewrT4HxoPDQEfPKesWS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "ship"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "25bb50c9314f",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 360,
+        "end": 361,
+        "entry_ids": [
+          "0333a4f5-9020-402d-9197-4aca196d38f7"
+        ],
+        "tool_use_id": "toolu_01GeRewrT4HxoPDQEfPKesWS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01GeRewrT4HxoPDQEfPKesWS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: ship",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
