@@ -1,0 +1,5 @@
+read the plan my teammate put for the vunerlabilties and create a plan to fix it
+
+---
+
+commit and merge to main
