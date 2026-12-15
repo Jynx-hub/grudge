@@ -38,6 +38,7 @@
     player: null, // {coins, satchel: [{item, count}]} from /api/state
     graph: { nodes: [], edges: [], highlight: [] },
     selected: null,
+    nearby: [], // who the 3D town says is close to the player, closest first
     talking: false, // the chat box is open: the player asked to talk and has not walked off since
     busy: false,
     turn: null, // {character, action, status: "thinking"|"done"|"error", decision, error, startedAt}
@@ -117,9 +118,50 @@
 
   // ---------- town ----------
 
-  // The roster strip under the 3D town: the same cast, as buttons. It is also the whole
-  // town view when the 3D scene cannot load.
+  // The roster strip under the 3D town. With the 3D town up it holds only who is close to the
+  // player (and whoever they picked), and "Everyone" opens the whole cast. Without it the strip
+  // is the whole town view, so it holds everyone.
   function renderTown() {
+    renderRoster();
+    syncScene();
+  }
+
+  function rosterChip(c, onpick) {
+    const m = multiplierOf(c.price_multiplier);
+    const mood = String(c.mood || "").toLowerCase();
+    const thinking = S.turn && S.turn.status === "thinking" && same(S.turn.character, c.name);
+    return el(
+      "button",
+      {
+        type: "button",
+        class: [
+          "chip",
+          KNOWN_MOODS.includes(mood) ? `chip-${mood}` : "",
+          same(c.name, S.selected) ? "is-selected" : "",
+          thinking ? "is-thinking" : "",
+        ].join(" "),
+        ariaPressed: String(same(c.name, S.selected)),
+        title: c.role ? `${c.name}, ${c.role}` : c.name,
+        onclick: () => onpick(c.name),
+      },
+      el(
+        "span",
+        { class: "chip-who" },
+        el("span", { class: "chip-emoji", text: c.emoji || "❔" }),
+        el("span", { class: "chip-name", text: c.name })
+      ),
+      el(
+        "span",
+        { class: "chip-foot" },
+        c.townsfolk
+          ? el("span", { class: "chip-price chip-folk", text: "townsfolk", title: c.role || "" })
+          : el("span", { class: `chip-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
+        moodChip(c.mood)
+      )
+    );
+  }
+
+  function renderRoster() {
     const root = $("town");
     root.replaceChildren();
     if (!S.characters.length) {
@@ -129,44 +171,48 @@
           text: S.bootError ? `The town is out of reach. ${S.bootError.message}` : "Waking the town…",
         })
       );
+      return;
     }
-    for (const c of S.characters) {
-      const m = multiplierOf(c.price_multiplier);
-      const mood = String(c.mood || "").toLowerCase();
-      const thinking = S.turn && S.turn.status === "thinking" && same(S.turn.character, c.name);
-      root.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: [
-              "chip",
-              KNOWN_MOODS.includes(mood) ? `chip-${mood}` : "",
-              same(c.name, S.selected) ? "is-selected" : "",
-              thinking ? "is-thinking" : "",
-            ].join(" "),
-            ariaPressed: String(same(c.name, S.selected)),
-            title: c.role ? `${c.name}, ${c.role}` : c.name,
-            onclick: () => selectCharacter(c.name),
-          },
-          el(
-            "span",
-            { class: "chip-who" },
-            el("span", { class: "chip-emoji", text: c.emoji || "❔" }),
-            el("span", { class: "chip-name", text: c.name })
-          ),
-          el(
-            "span",
-            { class: "chip-foot" },
-            c.townsfolk
-              ? el("span", { class: "chip-price chip-folk", text: "townsfolk", title: c.role || "" })
-              : el("span", { class: `chip-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
-            moodChip(c.mood)
-          )
-        )
-      );
-    }
-    syncScene();
+    // Closest first, as the scene reported them; the one the player picked stays on the strip.
+    const shown = town3d
+      ? S.characters
+          .filter((c) => S.nearby.some((n) => same(n, c.name)) || same(c.name, S.selected))
+          .sort((a, b) => rank(a.name) - rank(b.name))
+      : S.characters;
+    for (const c of shown) root.append(rosterChip(c, selectCharacter));
+    if (!town3d) return;
+    if (!shown.length) root.append(el("p", { class: "town-empty", text: "Nobody close by. Walk up to someone, or open Everyone." }));
+    root.append(
+      el("button", {
+        type: "button",
+        class: "chip chip-everyone",
+        title: "See the whole town and pick anyone",
+        onclick: openEveryone,
+        text: `👥 Everyone (${S.characters.length})`,
+      })
+    );
+    if ($("everyone").open) renderEveryone();
+  }
+
+  function rank(name) {
+    const i = S.nearby.findIndex((n) => same(n, name));
+    return i < 0 ? Infinity : i;
+  }
+
+  function renderEveryone() {
+    $("everyone-list").replaceChildren(
+      ...S.characters.map((c) =>
+        rosterChip(c, (name) => {
+          $("everyone").close();
+          selectCharacter(name);
+        })
+      )
+    );
+  }
+
+  function openEveryone() {
+    renderEveryone();
+    $("everyone").showModal();
   }
 
   // The 3D town gets exactly what the roster shows: the cast as /api/state returned it.
@@ -301,6 +347,33 @@
         ? el("span", { class: "satchel-items", text: satchel.map((s) => `${s.item} ×${s.count}`).join(" · ") })
         : el("span", { class: "satchel-empty", text: "empty" })
     );
+    renderBackpack(satchel);
+  }
+
+  // The backpack button in the top bar opens the same satchel as a list.
+  function renderBackpack(satchel) {
+    const total = satchel.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+    $("btn-backpack").hidden = false;
+    $("backpack-count").textContent = total ? String(total) : "";
+    $("backpack-list").replaceChildren(
+      ...(satchel.length
+        ? satchel.map((s) =>
+            el("li", { class: "backpack-row" }, el("span", { text: String(s.item) }), el("span", { class: "backpack-qty", text: `×${s.count}` }))
+          )
+        : [el("li", { class: "backpack-empty", text: "Nothing yet. Buy something off a keeper's shelf." })])
+    );
+  }
+
+  // The popover sits in the top layer, so it is placed under its button by hand.
+  function placeBackpack(ev) {
+    const open = ev.newState === "open";
+    const button = $("btn-backpack");
+    button.classList.toggle("is-open", open);
+    if (!open) return;
+    const r = button.getBoundingClientRect();
+    const pop = $("backpack");
+    pop.style.top = `${r.bottom + 6}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8))}px`;
   }
 
   // ---------- response ----------
@@ -780,6 +853,10 @@
         onApproach: (name) => selectCharacter(name, "near"),
         onTalk: (name) => selectCharacter(name, "talk"),
         onWalk: stopTalking,
+        onNearby: (names) => {
+          S.nearby = names;
+          renderRoster();
+        },
       });
       document.body.classList.add("has-3d");
       note.hidden = true;
@@ -1024,6 +1101,7 @@
       refresh({ graph: true }).then(schedulePoll);
     });
     $("btn-reset").addEventListener("click", resetTown);
+    $("backpack").addEventListener("toggle", placeBackpack);
     $("btn-graph").addEventListener("click", () => setGraphOpen($("graph-panel").hidden));
     $("btn-aldous").addEventListener("click", () => setAldousOpen($("aldous-panel").hidden));
     $("aldous-form").addEventListener("submit", (ev) => {
