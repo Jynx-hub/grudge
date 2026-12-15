@@ -12,7 +12,10 @@ from pydantic import BaseModel, Field
 from grudge import memory
 import cognee
 from cognee import SearchType
+from cognee.exceptions import CogneeValidationError
 from cognee.modules.data.exceptions import DatasetNotFoundError
+
+_EMPTY = "The chronicle is empty. Load it first: scripts/demo_cli.py load"
 
 
 class ChronicleAnswer(BaseModel):
@@ -35,7 +38,8 @@ _SYSTEM = """You are Aldous, the old Town Historian of Hollowbrook, answering a 
 The context you are given was recalled from that chronicle. It is everything you know about how the town was built.
 
 - Answer from the chronicle alone. Do not invent decisions, reasons, alternatives or sources that are not in it. If the chronicle does not answer the question, say so plainly.
-- answer: three to five sentences in your own voice, an old historian's. Keep the chronicle's own terms for what the builders decided, what they turned down and why, so a builder would recognise them.
+- answer: three to five sentences in the first person, an old historian reading to a visitor from his own chronicle.
+- Name the decision the way the chronicle names it, word for word, before you explain it. Then say what the builders decided, what they turned down and why, in the chronicle's own terms, so a builder would recognise them.
 - Cite your source inside the answer: name the checkpoint ID of the entry you are reading from, copied character for character.
 - checkpoint_id: that same checkpoint ID and nothing else. Leave it empty if the chronicle gives none.
 - sources: each source the entry names for itself, copied exactly."""
@@ -58,14 +62,18 @@ def ask_aldous(question: str) -> ChronicleAnswer:
     """Ask Aldous how the town was built. Answers only from the chronicle recall."""
     try:
         results = memory.run(_recall(question))
-    except DatasetNotFoundError:
-        results = []
+    except DatasetNotFoundError as error:
+        raise LookupError(_EMPTY) from error
+    except CogneeValidationError as error:  # a store with no database yet
+        if getattr(error, "name", None) != "RecallPreconditionError":
+            raise
+        raise LookupError(_EMPTY) from error
     for result in results:
         if structured := getattr(result, "structured", None):
             reply = ChronicleAnswer.model_validate(structured)
             if reply.checkpoint_id and reply.checkpoint_id not in reply.answer:
                 reply.answer += f" (Chronicle entry: checkpoint {reply.checkpoint_id}.)"
             return reply
-    # No answer: an unloaded chronicle, or Cognee's own marker (graph still building).
+    # No answer: Cognee returned nothing, or only its own marker (graph still building).
     detail = " ".join(text for r in results if (text := getattr(r, "text", None)))
-    raise LookupError(detail or "The chronicle is empty. Load it first: scripts/demo_cli.py load")
+    raise LookupError(detail or _EMPTY)
