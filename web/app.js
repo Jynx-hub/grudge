@@ -1,7 +1,8 @@
 // Grudge UI. Renders what the API returns: the cast, moods, prices, reactions,
 // remembered events and the gossip graph all come from the backend (or from
 // mock.js in mock mode). The only text authored here is what the PLAYER says
-// through the quick buttons.
+// through the quick buttons. Aldous's answer, its checkpoint ID and its sources
+// come from /api/aldous the same way.
 //
 // The town itself is drawn in 3D by scene.js (Three.js). This file hands it the
 // same data the 2D panels show and nothing more.
@@ -15,6 +16,7 @@
   const KNOWN_STATUSES = ["pending", "cognifying", "stored"];
   const POLL_MS = 3000;
   const POLL_LIMIT = 60; // stop waiting on a stuck event after ~3 minutes
+  const ENTIRE_URL = "https://entire.com/gh/Jynx-hub/grudge"; // where the build's checkpoints can be read
 
   // Player-side shortcuts. `target` pins the action to one character.
   const QUICK = [
@@ -37,6 +39,7 @@
     turn: null, // {character, action, status: "thinking"|"done"|"error", decision, error, startedAt}
     freshEventId: null,
     awaitingEventId: null,
+    aldous: null, // {status: "thinking"|"done"|"error", reply, error, startedAt}
   };
 
   let graphView = null;
@@ -45,6 +48,7 @@
   let pollTimer = null;
   let pollCount = 0;
   let thinkingTimer = null;
+  let aldousTimer = null;
   let resetArmTimer = null;
   let stateSig = "";
   let eventSig = "";
@@ -232,25 +236,33 @@
     );
   }
 
-  function renderThinking(turn, who) {
-    const elapsed = el("span", { class: "thinking-clock", text: "0s" });
-    clearInterval(thinkingTimer);
-    thinkingTimer = setInterval(() => {
-      elapsed.textContent = `${Math.round((Date.now() - turn.startedAt) / 1000)}s`;
+  // The waiting beat: flames, who is busy, and a clock running from startedAt.
+  // Returns the node and the clock's timer, which the caller clears on its next render.
+  function thinkingBeat(startedAt, title, sub) {
+    const seconds = () => `${Math.round((Date.now() - startedAt) / 1000)}s`;
+    const elapsed = el("span", { class: "thinking-clock", text: seconds() });
+    const timer = setInterval(() => {
+      elapsed.textContent = seconds();
     }, 250);
-    return el(
+    const node = el(
       "div",
       { class: "thinking" },
       el("div", { class: "thinking-flames", ariaHidden: "true" }, el("i"), el("i"), el("i")),
-      el("p", { class: "thinking-title" }, el("strong", { text: who.name }), " is thinking…"),
-      el(
-        "p",
-        { class: "thinking-sub" },
-        S.mode === "mock" ? "MOCK · pretending to search memory" : `recalling what ${who.name} saw or was told`,
-        " · ",
-        elapsed
-      )
+      el("p", { class: "thinking-title" }, title),
+      el("p", { class: "thinking-sub" }, sub, " · ", elapsed)
     );
+    return { node, timer };
+  }
+
+  function renderThinking(turn, who) {
+    clearInterval(thinkingTimer);
+    const beat = thinkingBeat(
+      turn.startedAt,
+      [el("strong", { text: who.name }), " is thinking…"],
+      S.mode === "mock" ? "MOCK · pretending to search memory" : `recalling what ${who.name} saw or was told`
+    );
+    thinkingTimer = beat.timer;
+    return beat.node;
   }
 
   function renderPrice(decision, who) {
@@ -407,10 +419,119 @@
     updateGossip();
   }
 
+  // The graph and Aldous open in the same space over the town, so one closes the other.
   function setGraphOpen(open) {
     $("graph-panel").hidden = !open;
     $("btn-graph").setAttribute("aria-pressed", String(open));
+    if (open) setAldousOpen(false);
     measureStage();
+  }
+
+  // ---------- Aldous, the Town Historian ----------
+
+  function setAldousOpen(open) {
+    $("aldous-panel").hidden = !open;
+    $("btn-aldous").setAttribute("aria-pressed", String(open));
+    if (open) {
+      setGraphOpen(false);
+      $("aldous-question").focus();
+    }
+    measureStage();
+  }
+
+  // Text with every mention of the checkpoint ID lit up.
+  function citing(text, checkpointId) {
+    if (!checkpointId) return [text];
+    return text
+      .split(checkpointId)
+      .flatMap((part, i) => (i ? [el("mark", { class: "checkpoint", text: checkpointId }), part] : [part]));
+  }
+
+  function renderAldousReply(reply) {
+    const checkpointId = String(reply.checkpoint_id || "").trim();
+    const sources = Array.isArray(reply.sources) ? reply.sources.map(String) : [];
+    return [
+      el("blockquote", { class: "aldous-line" }, citing(String(reply.answer || "…"), checkpointId)),
+      el(
+        "div",
+        { class: "aldous-cite" },
+        el(
+          "p",
+          { class: "aldous-cite-row" },
+          el("span", { class: "box-label", text: "Entire checkpoint" }),
+          checkpointId
+            ? el("mark", { class: "checkpoint", text: checkpointId })
+            : el("span", { class: "aldous-none", text: "Aldous cited none." }),
+          el("a", { class: "aldous-link", href: ENTIRE_URL, target: "_blank", rel: "noopener", text: "Read the checkpoints on Entire ↗" })
+        ),
+        el("span", { class: "box-label", text: "Sources" }),
+        sources.length
+          ? el("ul", { class: "memories-list aldous-sources" }, sources.map((source) => el("li", { text: source })))
+          : el("p", { class: "aldous-none", text: "Aldous named no sources." })
+      ),
+    ];
+  }
+
+  function renderAldous() {
+    const root = $("aldous-answer");
+    const ask = S.aldous;
+    const waiting = Boolean(ask && ask.status === "thinking");
+    clearInterval(aldousTimer);
+    root.replaceChildren();
+    $("aldous-question").disabled = waiting;
+    $("btn-ask").disabled = waiting || !S.client;
+    $("btn-ask").textContent = waiting ? "Waiting…" : "Ask";
+
+    if (!ask) {
+      root.append(
+        el(
+          "div",
+          { class: "resp-empty" },
+          el("p", {
+            class: "resp-empty-sub",
+            text: "Aldous keeps the chronicle of how this town was built: an Entire checkpoint from the build, loaded into the town's memory. Ask, and he reads his answer out of it.",
+          })
+        )
+      );
+    } else if (waiting) {
+      const beat = thinkingBeat(
+        ask.startedAt,
+        [el("strong", { text: "Aldous" }), " is leafing through the chronicle…"],
+        S.mode === "mock" ? "MOCK · pretending to read the chronicle" : "recalling the build's checkpoint · this can take a minute"
+      );
+      aldousTimer = beat.timer;
+      root.append(beat.node);
+    } else if (ask.status === "error") {
+      root.append(
+        el(
+          "div",
+          { class: "resp-error", role: "alert" },
+          el("p", { class: "resp-error-title", text: "Aldous did not answer." }),
+          el("p", { class: "resp-error-sub", text: ask.error }),
+          el("p", { class: "resp-error-sub", text: "Nothing is made up when the chronicle cannot be read. Try again once it is back." })
+        )
+      );
+    } else {
+      root.append(...renderAldousReply(ask.reply));
+    }
+  }
+
+  async function askAldous() {
+    const box = $("aldous-question");
+    if (!S.client || (S.aldous && S.aldous.status === "thinking")) return;
+    const question = box.value.trim() || box.defaultValue;
+    box.value = question;
+
+    S.aldous = { status: "thinking", startedAt: Date.now() };
+    renderAldous();
+    try {
+      const reply = await S.client.aldous(question);
+      if (!reply || typeof reply.answer !== "string") throw new Error("The reply had no answer in it.");
+      S.aldous = { ...S.aldous, status: "done", reply };
+    } catch (err) {
+      S.aldous = { ...S.aldous, status: "error", error: err && err.message ? err.message : String(err) };
+    }
+    renderAldous();
   }
 
   // ---------- gossip in the 3D town ----------
@@ -506,9 +627,9 @@
   function measureStage() {
     if (!town3d) return;
     const stage = $("stage").getBoundingClientRect();
-    const graph = $("graph-panel");
+    const open = [$("graph-panel"), $("aldous-panel")].find((panel) => !panel.hidden);
     const top = $("btn-overview").getBoundingClientRect().bottom; // below the row of stage buttons
-    const floor = (graph.hidden ? $("town") : graph).getBoundingClientRect().top;
+    const floor = (open || $("town")).getBoundingClientRect().top;
     town3d.setFreeRect({ x: stage.left, y: top, w: stage.width, h: floor - top });
   }
 
@@ -716,6 +837,17 @@
     });
     $("btn-reset").addEventListener("click", resetTown);
     $("btn-graph").addEventListener("click", () => setGraphOpen($("graph-panel").hidden));
+    $("btn-aldous").addEventListener("click", () => setAldousOpen($("aldous-panel").hidden));
+    $("aldous-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      askAldous();
+    });
+    $("aldous-question").addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) {
+        ev.preventDefault();
+        askAldous();
+      }
+    });
     $("btn-overview").addEventListener("click", () => town3d && town3d.focus([]));
     const watcher = new ResizeObserver(measureStage);
     watcher.observe($("stage"));
@@ -730,6 +862,7 @@
     renderAction();
     renderResponse();
     renderLog();
+    renderAldous();
 
     let conn;
     try {
@@ -743,6 +876,7 @@
 
     S.client = conn.client;
     S.mode = conn.mode;
+    renderAldous(); // the Ask button waits for a client
     if (conn.mode === "mock") {
       document.body.classList.add("is-mock");
       $("mock-banner").hidden = false;

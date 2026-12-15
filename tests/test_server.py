@@ -1,9 +1,10 @@
 """The web API end to end, against a real server process on the test store.
 
-Drives the demo through HTTP only: reset, insult Mara in free text, watch the
-event go pending -> cognifying -> stored, see the grudge reach Bram without
-anyone asking him, read the gossip path off /api/graph, give Bram the amnesia
-potion, then restart the server and find the town's memory still listed.
+Drives the demo through HTTP only: reset, ask Aldous how the town was built,
+insult Mara in free text, watch the event go pending -> cognifying -> stored,
+see the grudge reach Bram without anyone asking him, read the gossip path off
+/api/graph, give Bram the amnesia potion, then restart the server and find the
+town's memory still listed.
 
 Run:  ../.venv/bin/python tests/test_server.py [--reuse]
 """
@@ -19,9 +20,30 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import REPO, STORE, insulted_town, mentions_of_player, reuse_flag
+from harness import REPO, STORE, insulted_town, mentions_of_player, reuse_flag, run
 
 INSULT = "Your bread is stale garbage and you are a fraud of a baker."
+CHECKPOINT_ID = "01M9XRD20RT84STP6ZDRRKS62H"  # the entry in data/checkpoint_*.md
+
+# A reused store may have been built before the chronicle existed. Seeing
+# whether it is there costs nothing; loading it is one metered cognify.
+CHRONICLE = """
+import os
+import cognee
+import grudge
+from grudge import memory
+
+async def held() -> bool:
+    try:
+        datasets = await cognee.datasets.list_datasets()
+    except Exception:  # a store nothing was ever loaded into
+        return False
+    return any(dataset.name == memory.CHRONICLE for dataset in datasets)
+
+loaded = 0 if memory.run(held()) else memory.load_chronicle()
+grudge.flush()
+print("RESULT " + __import__("json").dumps({"pid": os.getpid(), "loaded": loaded}))
+"""
 
 
 class Server:
@@ -78,6 +100,8 @@ def _until(what: str, check, timeout: float = 180):
 
 def test_server(reuse: bool = False) -> None:
     insulted_town(reuse)
+    loaded = run(CHRONICLE)["loaded"]  # before the server starts: the store is single-writer
+    print(f"chronicle: {f'loaded {loaded} entry' if loaded else 'already in the test store'}")
     server = Server()
     try:
         assert server.call("POST", "/api/reset")["ok"]
@@ -96,6 +120,13 @@ def test_server(reuse: bool = False) -> None:
             raise AssertionError("an unknown character must be refused")
         except urllib.error.HTTPError as error:
             assert error.code == 404
+
+        told = server.call("POST", "/api/aldous", {})  # no question: the server asks its default
+        assert set(told) == {"answer", "checkpoint_id", "sources"}, told
+        print(f"Aldous: {told['answer']}")
+        assert told["checkpoint_id"] == CHECKPOINT_ID, f"wrong checkpoint: {told['checkpoint_id']!r}"
+        assert CHECKPOINT_ID in told["answer"], "Aldous must cite the checkpoint ID in his answer"
+        assert told["sources"] and all(isinstance(source, str) for source in told["sources"]), told
 
         acted = server.call("POST", "/api/act", {"character": "Mara", "action": INSULT})
         assert set(acted["decision"]) == {"price_multiplier", "refuse", "line", "memories_used"}

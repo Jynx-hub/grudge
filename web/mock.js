@@ -38,6 +38,9 @@
     { text: "MOCK · Aldous asked Wenna to keep a spare amnesia potion for the chapel.", witness: "Wenna" },
   ];
 
+  // Not a real Entire checkpoint. The real ID only ever comes from Cognee, through the API.
+  const MOCK_CHECKPOINT = "MOCK0CHECKPOINT0NOT0REAL00";
+
   const nodeId = (name) => name.toLowerCase();
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const clip = (text, max) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
@@ -258,6 +261,20 @@
         await wait(READ_DELAY_MS);
         reset();
         return { ok: true };
+      },
+
+      // Canned, whatever the question. The real Aldous reads his answer out of an Entire
+      // checkpoint that Cognee recalls.
+      async aldous() {
+        await wait(ACT_DELAY_MS);
+        return {
+          answer:
+            `${TAG} This answer is scripted in mock.js, not read from the chronicle. The mock town was built so that ` +
+            "every villager keeps a memory of their own, which is why each one only knows what they saw or were told. " +
+            `A real answer would cite the Entire checkpoint it was recalled from, the way this one cites ${MOCK_CHECKPOINT}.`,
+          checkpoint_id: MOCK_CHECKPOINT,
+          sources: [`${TAG} File: mock.js (scripted)`, `${TAG} Commit: none`, `${TAG} Repository: none`],
+        };
       },
     };
   };

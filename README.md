@@ -20,6 +20,9 @@ make characters   # the cast, read from data/town_lore.md
 | `GET /api/state` | | `{characters: [{name, role, emoji, price_multiplier, mood}], events: [{id, text, status}]}` |
 | `GET /api/graph` | | `{nodes: [{id, label, type}], edges: [{source, target, label}], highlight: [ids]}` |
 | `POST /api/reset` | | the whole town forgets the player; lore and past events stay |
+| `POST /api/aldous` | `{question}` | `{answer, checkpoint_id, sources}`: Aldous explains how the town was built, from the Entire checkpoint in the chronicle |
+
+`question` is optional; left out or empty, Aldous is asked how the town was built and why each villager only knows what they saw. A store with no chronicle in it answers `503` with a JSON `detail` (load it with `make load`).
 
 `action` is either a keyword (`insult`, `buy`, `apologize`, `favor`, `amnesia`, optionally followed by the player's words) or free text, which one small LLM call sorts into the same kinds. With `amnesia` the addressed character drinks; in free text, the character the player names drinks. An event's `status` goes `pending`, `cognifying`, `stored` (or `failed`).
 

@@ -4,6 +4,7 @@
     GET  /api/state  -> {characters: [...], events: [...]}
     GET  /api/graph  -> {nodes: [...], edges: [...], highlight: [...]}
     POST /api/reset
+    POST /api/aldous {question} -> {answer, checkpoint_id, sources}
     GET  /           -> the web UI (web/), whose README holds the full contract
 
 Run:  make run     (or: ../.venv/bin/uvicorn server:app --port 8000)
@@ -27,6 +28,7 @@ from uuid import uuid4
 
 from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from fastapi import FastAPI, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -418,5 +420,32 @@ def reset() -> dict:
     return {"ok": True, "forgotten": forgotten}
 
 
-if WEB.is_dir():  # the UI, when its branch is merged in
+# What a visitor asks the Town Historian when they bring no question of their own.
+ALDOUS_QUESTION = "How was this town built? Why does each villager only know what they saw?"
+
+
+class Ask(BaseModel):
+    question: str | None = Field(default=None, max_length=500)
+
+
+@app.post("/api/aldous")
+async def aldous(body: Ask | None = None) -> dict:
+    """Ask Aldous how the town was built. He answers from the chronicle in Cognee, nowhere else."""
+    question = (body.question if body and body.question else "").strip() or ALDOUS_QUESTION
+    try:
+        # ask_aldous waits on the recall and the LLM, so it runs off the event loop.
+        reply = await run_in_threadpool(grudge.ask_aldous, question)
+    except Exception as error:  # noqa: BLE001  say what failed, without a stack trace
+        # A plain LookupError is ask_aldous saying there is no chronicle in this store, or
+        # that its graph is not built yet. A KeyError or IndexError is a fault like any other.
+        if type(error) is LookupError:
+            raise HTTPException(status_code=503, detail=str(error)) from error
+        raise HTTPException(
+            status_code=502,
+            detail=f"Aldous's chronicle could not be reached ({type(error).__name__}).",
+        ) from error
+    return reply.model_dump()
+
+
+if WEB.is_dir():  # the UI, when its branch is merged in. Mounted at /, so it stays last.
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")

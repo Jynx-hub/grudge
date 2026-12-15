@@ -79,6 +79,14 @@ textarea {
   color: inherit;
 }
 
+a {
+  color: var(--glow);
+}
+
+a:hover {
+  color: var(--ink);
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -381,9 +389,10 @@ textarea {
   text-transform: none;
 }
 
-/* Mock mode marks the reaction and the graph. Mock log entries carry the MOCK tag in their own text. */
+/* Mock mode marks the reaction, the graph and Aldous. Mock log entries carry the MOCK tag in their own text. */
 .is-mock .response::after,
 .is-mock .graph::after,
+.is-mock .aldous::after,
 .scene-mock {
   padding: 0.05rem 0.45rem;
   border-radius: 0.2rem;
@@ -395,14 +404,16 @@ textarea {
 }
 
 .is-mock .response::after,
-.is-mock .graph::after {
+.is-mock .graph::after,
+.is-mock .aldous::after {
   content: "MOCK";
   position: absolute;
   top: 0.7rem;
   right: 0.8rem;
 }
 
-.is-mock .graph > h2 {
+.is-mock .graph > h2,
+.is-mock .aldous > h2 {
   padding-right: 3.8rem;
 }
 
@@ -782,7 +793,8 @@ body:not(.has-3d) .stage-hint {
   gap: 0.5rem;
 }
 
-.action-form textarea {
+.action-form textarea,
+.aldous-form textarea {
   height: 4.7rem;
   resize: none;
   padding: 0.6rem 0.8rem;
@@ -793,12 +805,19 @@ body:not(.has-3d) .stage-hint {
   line-height: 1.35;
 }
 
+.aldous-form textarea {
+  flex: 1;
+  height: 3.9rem;
+  font-size: 1.05rem;
+}
+
 .action-form textarea::placeholder {
   color: var(--ink-mute);
   font-style: italic;
 }
 
-.action-form textarea:focus {
+.action-form textarea:focus,
+.aldous-form textarea:focus {
   outline: none;
   border-color: var(--gold);
   box-shadow: 0 0 0 0.15rem rgba(240, 176, 72, 0.22);
@@ -934,7 +953,8 @@ body:not(.has-3d) .stage-hint {
 }
 
 .price,
-.memories {
+.memories,
+.aldous-cite {
   min-height: 0;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line-soft);
@@ -1259,6 +1279,83 @@ body:not(.has-3d) .stage-hint {
   width: 1.5rem;
   border-top: 0.18rem dashed var(--glow);
   filter: drop-shadow(0 0 0.25rem var(--glow));
+}
+
+/* ---------- Ask Aldous (toggled from the top bar, in the gossip graph's place) ---------- */
+
+.stage .aldous {
+  flex: 0 0 30rem;
+}
+
+.aldous-form {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
+.aldous-answer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 0;
+  margin-top: 0.6rem;
+}
+
+.aldous-line {
+  flex: 1 1 auto;
+  min-height: 3.6rem;
+  overflow-y: auto;
+  padding: 0.1rem 0.4rem 0.1rem 0.9rem;
+  border-left: 0.2rem solid var(--gold);
+  font-size: 1.08rem;
+  line-height: 1.4;
+}
+
+/* The Entire checkpoint Aldous read from: lit wherever it appears. */
+.checkpoint {
+  padding: 0.02rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--glow);
+  box-shadow: 0 0 0.8rem rgba(255, 210, 122, 0.35);
+  color: #23160a;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.aldous-cite {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 9.5rem;
+  overflow: hidden;
+}
+
+.aldous-cite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+
+.aldous-none {
+  color: var(--ink-mute);
+  font-size: 0.92rem;
+  font-style: italic;
+}
+
+.aldous-link {
+  margin-left: auto;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.aldous-sources {
+  margin-top: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- memory log ---------- */

@@ -31,6 +31,7 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 - **Camera:** it sways slowly on its own. Drag to orbit, scroll to zoom. Click a stall (or a roster chip) and it flies to that character. "Whole town", or a double-click on the ground, flies back out.
 - **Gossip:** when a reaction comes back, glowing particles travel along an arc from the character the memory came from to the character who reacted, and the arc is labelled with the tie between them, for example `cousin of`. The arc stays, with a slow stream along it, until the next action. A reaction that used only its own memories gets a spiral around that character instead.
 - **Gossip graph** (top bar) opens the full 2D graph in a panel over the town. The town reframes itself into the space that is left.
+- **📜 Ask Aldous** (top bar) opens the Town Historian's panel in the same space, so it closes the graph and the graph closes it. Ask how the town was built (the question box comes prefilled) and he answers from the build's own chronicle: the answer, with the Entire checkpoint ID lit up wherever it appears, the sources the entry names, and a link to the checkpoints on Entire.
 - Built for a projector: one screen, no scrolling, at 1440x900 and at 16:9. It renders at up to 2x pixel ratio and drops the ratio by itself if the machine cannot hold 60fps.
 
 ## Files
@@ -55,6 +56,8 @@ GET  /api/state -> {characters: [{name, role, emoji, price_multiplier, mood}],
 GET  /api/graph -> {nodes: [{id, label, type}], edges: [{source, target, label}],
                     highlight: [node ids]}
 POST /api/reset
+POST /api/aldous {question}
+              -> {answer, checkpoint_id, sources: [str]}
 ```
 
 Notes for whoever implements the backend:
@@ -68,6 +71,7 @@ Notes for whoever implements the backend:
 - Optional: a character may carry `wares: [{item, base_price}]`. The price box then shows `base × multiplier = total` per item. Without it the box shows `base ×2.0`.
 - `/api/act` may take up to 90 s before the UI gives up. A "thinking…" beat with a running clock covers the wait, and the character's badge pulses in the town. Errors are shown as errors. The UI never substitutes a made-up reaction.
 - After an action the UI polls `/api/state` every 3 s **only while** an event is `pending` or `cognifying`, then stops. `/api/graph` is fetched after each action, on Refresh, and when the event list changes. Keep both cheap (no LLM calls).
+- `/api/aldous` may take up to 120 s before the UI gives up (it usually answers within a minute), with the same "thinking…" beat. An error, such as `503` when the store holds no chronicle, is shown as an error with its `detail`. In mock mode the answer is a canned one from `mock.js`, tagged MOCK, with a checkpoint ID that is plainly not real.
 - All text from the API is inserted as text, never as HTML.
 
 ## Quick buttons

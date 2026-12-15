@@ -5,6 +5,7 @@
 //   GET  /api/state -> {characters:[{name, role, emoji, price_multiplier, mood}], events:[{id, text, status}]}
 //   GET  /api/graph -> {nodes:[{id, label, type}], edges:[{source, target, label}], highlight:[node ids]}
 //   POST /api/reset
+//   POST /api/aldous {question} -> {answer, checkpoint_id, sources:[str]}
 //
 // URL switches:
 //   ?mock=1  always use mock.js
@@ -17,7 +18,7 @@
   const params = new URLSearchParams(window.location.search);
   const mockParam = params.get("mock");
 
-  const TIMEOUT_MS = { state: 15000, graph: 20000, act: 90000, reset: 180000, probe: 4000 };
+  const TIMEOUT_MS = { state: 15000, graph: 20000, act: 90000, reset: 180000, aldous: 120000, probe: 4000 };
 
   // Statuses a plain static file server answers with when there is no backend behind /api.
   const NO_BACKEND_STATUSES = new Set([404, 405, 501]);
@@ -109,6 +110,9 @@
       },
       reset() {
         return request("POST", "/api/reset", null, TIMEOUT_MS.reset);
+      },
+      aldous(question) {
+        return request("POST", "/api/aldous", { question }, TIMEOUT_MS.aldous);
       },
     };
   }

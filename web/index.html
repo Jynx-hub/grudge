@@ -43,6 +43,7 @@
 
     <div class="topbar-actions">
       <span id="conn" class="conn conn-wait">connecting…</span>
+      <button id="btn-aldous" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="aldous-panel">📜 Ask Aldous</button>
       <button id="btn-graph" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="graph-panel">Gossip graph</button>
       <button id="btn-refresh" class="btn btn-quiet" type="button">Refresh</button>
       <button id="btn-reset" class="btn btn-quiet btn-danger" type="button">Reset town</button>
@@ -88,6 +89,16 @@
           <li><i class="lg lg-event"></i>remembered event</li>
           <li><i class="lg lg-path"></i>path the last reaction recalled</li>
         </ul>
+      </section>
+
+      <section id="aldous-panel" class="panel aldous" aria-labelledby="aldous-title" hidden>
+        <h2 id="aldous-title">📜 Ask Aldous <span class="h2-note">the Town Historian reads from the chronicle of how Hollowbrook was built</span></h2>
+        <form id="aldous-form" class="aldous-form" autocomplete="off">
+          <label class="visually-hidden" for="aldous-question">Your question for Aldous</label>
+          <textarea id="aldous-question" rows="2" maxlength="500">How was this town built? Why does each villager only know what they saw?</textarea>
+          <button id="btn-ask" class="btn btn-primary" type="submit">Ask</button>
+        </form>
+        <div id="aldous-answer" class="aldous-answer" aria-live="polite"></div>
       </section>
 
       <nav id="town" class="roster" aria-label="The townsfolk: pick who to face"></nav>
