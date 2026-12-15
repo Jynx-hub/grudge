@@ -1,0 +1,19 @@
+
+Testing <repo> ...
+
+
+╭───────────────────────────────────────────────╮
+│ Test Summary                                  │
+│                                               │
+│   Organization:      sailorman22              │
+│   Test type:         Static code analysis     │
+│   Project path:      <repo>    │
+│                                               │
+│   Total issues:   0                           │
+╰───────────────────────────────────────────────╯
+    
+💡 Tip
+
+   To view ignored issues, use the --include-ignores option.
+                                                            
+

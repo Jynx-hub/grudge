@@ -1,0 +1,34 @@
+
+Testing <repo> ...
+
+Open Issues
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 4444397b-3919-4738-bb82-70cdcf9277bf
+   Path: scripts/serve_seed.py, line 74
+   Info: Unsanitized input from a command line argument flows into shutil.copytree, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to read arbitrary files.
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 1cc48e16-802e-4cfc-871d-53e3a0da932e
+   Path: scripts/serve_seed.py, line 78
+   Info: Unsanitized input from a command line argument flows into shutil.rmtree, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to remove arbitrary files.
+
+
+
+╭────────────────────────────────────────────────────╮
+│ Test Summary                                       │
+│                                                    │
+│   Organization:      sailorman22                   │
+│   Test type:         Static code analysis          │
+│   Project path:      <repo>         │
+│                                                    │
+│   Total issues:   2                                │
+│   Ignored issues: 0 [ 0 HIGH  0 MEDIUM  0 LOW ]    │
+│   Open issues:    2 [ 0 HIGH  0 MEDIUM  2 LOW ]    │
+╰────────────────────────────────────────────────────╯
+    
+💡 Tip
+
+   To view ignored issues, use the --include-ignores option.
+                                                            
+
