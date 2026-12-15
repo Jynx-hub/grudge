@@ -4,69 +4,189 @@
   It names the kinds of things the graph holds and how they may relate.
   It declares no individuals, so who is whose cousin still comes only from
   data/town_lore.md and data/witnessed_events.md.
+
+  Cognee uses it twice (see grudge/ontology.py):
+  - the classes ground the extracted entity types (ontology_file_path), and
+  - the classes, properties and their comments are rendered into the extraction
+    prompt, so the comments below are read by the extractor. Keep them general:
+    a comment may say what a kind of thing is, never who or what is one.
+
+  Two Characters are linked directly only by a standing tie (kin, friend, rival).
+  What happened in one Event, and any Grudge it caused, hangs off the Event or
+  Grudge node instead. Recall is scoped per character by node set, and every
+  character can see every Character node, so a direct edge such as "A told B"
+  or "A holds a grudge against B" would show the event to people never told.
+  Who holds a grudge against whom is the path holdsGrudge then against.
 -->
 <rdf:RDF xmlns="http://grudge.game/hollowbrook#"
      xml:base="http://grudge.game/hollowbrook"
      xmlns:owl="http://www.w3.org/2002/07/owl#"
      xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#">
 
     <owl:Ontology rdf:about="http://grudge.game/hollowbrook"/>
 
+    <!-- Classes -->
+
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Character">
-        <rdfs:comment>Someone who lives in or visits Hollowbrook and can remember events.</rdfs:comment>
+        <rdfs:comment>Someone who lives in or visits the town and can remember events. Every named or unnamed person is a Character. Describe a Character by who they are (trade, role, standing ties), never by a single Event.</rdfs:comment>
     </owl:Class>
 
-    <!-- The extractor types people as "Person"; in Hollowbrook every person is a Character. -->
+    <!-- The extractor's own label for people is "Person"; in Hollowbrook every person is a Character. -->
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Person">
         <rdfs:subClassOf rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>A generic label for a human being. Prefer Character.</rdfs:comment>
     </owl:Class>
 
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Family">
-        <rdfs:comment>A group of Characters tied by blood or marriage.</rdfs:comment>
+        <rdfs:comment>A group of Characters tied by blood or marriage. One node per kin group the text describes, named after its members.</rdfs:comment>
     </owl:Class>
 
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Event">
-        <rdfs:comment>Something that happened and was witnessed by at least one Character.</rdfs:comment>
+        <rdfs:comment>Something that happened in town and was witnessed by at least one Character. One node per happening, named by what was done and by whom. Everything about a happening hangs off its Event node: who did it, who saw it, who heard of it, how they felt. Never link two Characters directly for something that happened in one Event.</rdfs:comment>
     </owl:Class>
 
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Grudge">
-        <rdfs:comment>Ill feeling a Character holds against someone because of an Event.</rdfs:comment>
+        <rdfs:comment>Ill feeling a Character holds against someone because of an Event. One node per holder and target, named after both. Who holds it and whom it is against are edges of the Grudge node, never a direct edge between the two Characters.</rdfs:comment>
     </owl:Class>
+
+    <owl:Class rdf:about="http://grudge.game/hollowbrook#Town">
+        <rdfs:comment>The town the Characters live in. Its shops, streets and buildings are ordinary places, not Towns.</rdfs:comment>
+    </owl:Class>
+
+    <owl:Class rdf:about="http://grudge.game/hollowbrook#Custom">
+        <rdfs:comment>A standing rule about how the town's people behave, such as how word of an Event spreads, how a Character treats someone they hold a Grudge against, or what eases a Grudge. One node per rule the text states, named by what it governs, with the whole rule in its description.</rdfs:comment>
+    </owl:Class>
+
+    <!-- Family and other standing ties between Characters -->
 
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#memberOf">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Family"/>
+        <rdfs:comment>The Character belongs to the Family.</rdfs:comment>
     </owl:ObjectProperty>
 
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#relatedTo">
         <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>A standing tie between two Characters that no narrower property names.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#kinOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#relatedTo"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The two Characters are family by blood or marriage, in a way no narrower property names. Say how in the description.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#cousinOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#kinOf"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The two Characters are cousins.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#siblingOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#kinOf"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The two Characters are brothers or sisters.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#spouseOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#kinOf"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The two Characters are married to each other.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#parentOf">
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#kinOf"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The first Character is the mother or father of the second.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#friendOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#relatedTo"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The two Characters are friends or on good terms.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#rivalOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#SymmetricProperty"/>
+        <rdfs:subPropertyOf rdf:resource="http://grudge.game/hollowbrook#relatedTo"/>
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The two Characters are rivals or at odds with each other.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <!-- Events: who did them, who saw them, who heard of them -->
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#did">
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Event"/>
+        <rdfs:comment>The Character is the one who carried out the Event.</rdfs:comment>
     </owl:ObjectProperty>
 
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#witnessed">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Event"/>
+        <rdfs:comment>The Character saw the Event happen.</rdfs:comment>
     </owl:ObjectProperty>
 
-    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#toldAbout">
+    <!-- Was toldAbout: renamed because "A told_about X" reads as A doing the telling. -->
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#heardAbout">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Event"/>
+        <rdfs:comment>The Character did not see the Event but was told about it. Say who told them in the description.</rdfs:comment>
     </owl:ObjectProperty>
+
+    <!-- Grudges: who holds one, against whom, why, and what eased it -->
 
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#holdsGrudge">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Grudge"/>
+        <rdfs:comment>The Character is the one who feels the Grudge.</rdfs:comment>
     </owl:ObjectProperty>
 
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#against">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Grudge"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Character"/>
+        <rdfs:comment>The Character the Grudge is held against.</rdfs:comment>
     </owl:ObjectProperty>
 
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#causedBy">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Grudge"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Event"/>
+        <rdfs:comment>The Event that gave rise to the Grudge.</rdfs:comment>
     </owl:ObjectProperty>
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#softenedBy">
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Grudge"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Event"/>
+        <rdfs:comment>A later Event, such as an apology or a favor, that eased the Grudge.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <!-- Customs: the rules a reaction is decided by, so they must reach the graph -->
+
+    <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#customOf">
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Custom"/>
+        <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Town"/>
+        <rdfs:comment>The Town whose people follow the Custom. Repeat the whole rule in the description.</rdfs:comment>
+    </owl:ObjectProperty>
+
+    <owl:DatatypeProperty rdf:about="http://grudge.game/hollowbrook#severity">
+        <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Grudge"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:comment>How strong the Grudge is, judged from the feelings and actions the text reports: mild, serious or bitter.</rdfs:comment>
+    </owl:DatatypeProperty>
 </rdf:RDF>

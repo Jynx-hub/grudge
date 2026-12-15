@@ -36,6 +36,8 @@ import cognee  # noqa: E402
 from cognee import SearchType  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from grudge import ontology  # noqa: E402
+
 cognee.config.system_root_directory(str(STORE / "system"))
 cognee.config.data_root_directory(str(STORE / "data"))
 
@@ -125,7 +127,13 @@ def _knows(name: str) -> str:
 
 
 async def _cognify() -> None:
-    await cognee.cognify(datasets=[DATASET], ontology_file_path=str(ONTOLOGY))
+    # The same file twice: Cognee grounds the extracted types in it, and the
+    # prompt makes the extractor use its class and relationship names.
+    await cognee.cognify(
+        datasets=[DATASET],
+        ontology_file_path=str(ONTOLOGY),
+        custom_prompt=ontology.extraction_prompt(ONTOLOGY),
+    )
 
 
 async def _load_town() -> int:
