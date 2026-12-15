@@ -41,5 +41,34 @@
       "provider_token": 0,
       "shell_stdin": 0
     }
+  },
+  "summary": {
+    "intent": "Build the Grudge memory core on Cognee, working end-to-end from the CLI: a memory wrapper, a public SDK (remember/react returning a Decision), an ontology, a demo CLI, and a two-process persistence test (Bram must charge more and cite Mara after the insult).",
+    "outcome": "Wrote the memory wrapper, SDK, ontology (OWL), demo CLI and persistence test, made three commits with design decisions and linked them to the plan task, and passed the free local checks. The billed two-process persistence test was still running in the background, so it is not yet confirmed passing.",
+    "learnings": {
+      "repo": [
+        "The project spec is CLAUDE.md. The venv is ../.venv and the env file is ../.env. Seed data is in data/town_lore.md and data/witnessed_events.md, and the dataset name is \"hollowbrook\".",
+        "Per-character memory isolation is implemented with a Cognee node set per character. This is the non-obvious design choice recorded in the commit messages as the Entire decision checkpoint.",
+        "The ontology is schema-only (data/hollowbrook_ontology.owl), applied through Cognee's ontology resolver during cognify, rather than as Pydantic DataPoints.",
+        "Cognify and recall are slow (remember ~15s, recall ~5s, town load ~1 min), so remember runs cognify in a background thread and the test run is billed (budget of 10 runs)."
+      ],
+      "code": [],
+      "workflow": [
+        "Read Cognee's installed source (node-set filtering, ontology resolver, recall result types, structured output) before writing code, instead of guessing its API.",
+        "Run free local checks first (import, event parsing, ontology lookup, reset on an empty store, CLI help) before any billed LLM run.",
+        "Make small commits per step with design rationale in the message, then link them to the plan task through the kroweos MCP tools.",
+        "Run long billed tests in the background and track the run count against the budget."
+      ]
+    },
+    "friction": [
+      "Cognee's API surface is large and poorly documented, so it took many source-reading shell calls to work out node sets, ontology wiring, and the recall result shape.",
+      "The persistence test is slow (town load about a minute plus cognify), so the session ended while it was still running."
+    ],
+    "open_items": [
+      "Confirm test_persistence passes (Bram price_multiplier > 1 and Mara in memories_used) and fix if it fails.",
+      "Use the scratchpad inspect_graph.py to check what the graph contains if recall results look wrong.",
+      "Summarize the build for the user once the test passes.",
+      "No UI yet, which is intentionally deferred."
+    ]
   }
 }
