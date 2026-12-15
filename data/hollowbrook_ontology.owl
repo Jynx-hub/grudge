@@ -30,7 +30,7 @@
     <!-- Classes -->
 
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Character">
-        <rdfs:comment>Someone who lives in or visits the town and can remember events. Every named or unnamed person is a Character. Describe a Character by who they are (trade, role, standing ties), never by a single Event.</rdfs:comment>
+        <rdfs:comment>Someone who lives in or visits the town and can remember events. Every named or unnamed person is a Character. Describe a Character only by who they are (trade, role, standing ties), never by what happened in an Event: when the text says nothing else about them, the description is just their name.</rdfs:comment>
     </owl:Class>
 
     <!-- The extractor's own label for people is "Person"; in Hollowbrook every person is a Character. -->
@@ -48,7 +48,7 @@
     </owl:Class>
 
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Grudge">
-        <rdfs:comment>Ill feeling a Character holds against someone because of an Event. One node per holder and target, named after both. Who holds it and whom it is against are edges of the Grudge node, never a direct edge between the two Characters.</rdfs:comment>
+        <rdfs:comment>Ill feeling a Character holds against someone because of an Event. A Character the text reports as angry at, insulted, humiliated or wronged by what someone did holds one against them. One node per holder and target, named after both. Who holds it and whom it is against are edges of the Grudge node, never a direct edge between the two Characters.</rdfs:comment>
     </owl:Class>
 
     <owl:Class rdf:about="http://grudge.game/hollowbrook#Town">
@@ -147,7 +147,7 @@
     <owl:ObjectProperty rdf:about="http://grudge.game/hollowbrook#heardAbout">
         <rdfs:domain rdf:resource="http://grudge.game/hollowbrook#Character"/>
         <rdfs:range rdf:resource="http://grudge.game/hollowbrook#Event"/>
-        <rdfs:comment>The Character did not see the Event but was told about it. Say who told them in the description.</rdfs:comment>
+        <rdfs:comment>The Character did not see the Event but was told about it. When the text names who told them, say so in the description.</rdfs:comment>
     </owl:ObjectProperty>
 
     <!-- Grudges: who holds one, against whom, why, and what eased it -->
