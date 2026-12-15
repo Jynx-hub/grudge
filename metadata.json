@@ -1,0 +1,69 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XYW0EJ9JAGSYDFD9BF8SAX",
+  "strategy": "manual-commit",
+  "branch": "FasterResponse",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".gitignore",
+    "README.md",
+    "data/town_lore.md",
+    "grudge/dev_api.py",
+    "grudge/memory.py",
+    "grudge/purse.py",
+    "grudge/town.py",
+    "grudge/tuning.py",
+    "server.py",
+    "tests/test_dev_api.py",
+    "web/README.md",
+    "web/api.js",
+    "web/app.js",
+    "web/cast/aldous.svg",
+    "web/cast/bram.svg",
+    "web/cast/hilda.svg",
+    "web/cast/mara.svg",
+    "web/cast/oswin.svg",
+    "web/cast/wenna.svg",
+    "web/dev-mock.js",
+    "web/dev.css",
+    "web/dev.html",
+    "web/dev.js",
+    "web/favicon-dev.svg",
+    "web/favicon-game.svg",
+    "web/index.html",
+    "web/mock.js",
+    "web/samples/saltmarsh_lore.md",
+    "web/scene.js",
+    "web/styles.css"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 6826,
+    "cache_read_tokens": 983491,
+    "output_tokens": 1415,
+    "api_call_count": 4
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 0,
+      "entropy": 4,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

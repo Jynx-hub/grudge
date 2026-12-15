@@ -1,0 +1,151 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XYW0EJ9JAGSYDFD9BF8SAX",
+  "session_id": "747ada0b-10e1-44eb-8d37-9224d1893f3f",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T22:58:47.610821Z",
+  "branch": "FasterResponse",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".gitignore",
+    "README.md",
+    "data/town_lore.md",
+    "grudge/dev_api.py",
+    "grudge/memory.py",
+    "grudge/purse.py",
+    "grudge/town.py",
+    "grudge/tuning.py",
+    "server.py",
+    "tests/test_dev_api.py",
+    "web/README.md",
+    "web/api.js",
+    "web/app.js",
+    "web/cast/aldous.svg",
+    "web/cast/bram.svg",
+    "web/cast/hilda.svg",
+    "web/cast/mara.svg",
+    "web/cast/oswin.svg",
+    "web/cast/wenna.svg",
+    "web/dev-mock.js",
+    "web/dev.css",
+    "web/dev.html",
+    "web/dev.js",
+    "web/favicon-dev.svg",
+    "web/favicon-game.svg",
+    "web/index.html",
+    "web/mock.js",
+    "web/samples/saltmarsh_lore.md",
+    "web/scene.js",
+    "web/styles.css"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "2dbbf743aced",
+  "checkpoint_transcript_start": 630,
+  "transcript_lines_at_start": 630,
+  "compact_transcript_start": 69,
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 6826,
+    "cache_read_tokens": 983491,
+    "output_tokens": 1415,
+    "api_call_count": 4
+  },
+  "session_token_usage": {
+    "input_tokens": 104,
+    "cache_creation_tokens": 226760,
+    "cache_read_tokens": 9722737,
+    "output_tokens": 61022,
+    "api_call_count": 51,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 87178,
+      "cache_read_tokens": 438097,
+      "output_tokens": 3621,
+      "api_call_count": 7
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 0,
+      "entropy": 4,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01J3k5U25oVxoPzQK56yWRdU",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "2dbbf743aced",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 479,
+        "end": 480,
+        "entry_ids": [
+          "e4572a1d-f717-47e0-880d-7e5754d109d1"
+        ],
+        "tool_use_id": "toolu_01J3k5U25oVxoPzQK56yWRdU"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01J3k5U25oVxoPzQK56yWRdU"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_011DUnbmzHTM7eLpES6wCShf",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "ship"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "2dbbf743aced",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 608,
+        "end": 609,
+        "entry_ids": [
+          "7ec7575f-588b-49bb-8a68-bcfeb3e6b1a4"
+        ],
+        "tool_use_id": "toolu_011DUnbmzHTM7eLpES6wCShf"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_011DUnbmzHTM7eLpES6wCShf"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: ship",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 4
+  }
+}
