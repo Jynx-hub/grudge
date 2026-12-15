@@ -2,7 +2,8 @@
 
 The first test builds the store (town load + the insult to Mara, ~90 s); the
 rest reuse it, in an order where each one still finds what it needs:
-improve softens Mara's grudge, then forget wipes Bram's memory.
+improve softens Mara's grudge, forget wipes Bram's memory, and the server test
+starts by making the whole town forget the player.
 
 Run:  ../.venv/bin/python tests/run_all.py     (metered: every step calls the LLM)
 """
@@ -13,7 +14,14 @@ import time
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
-ORDER = ["test_persistence", "test_isolation", "test_cognee_off", "test_improve", "test_forget"]
+ORDER = [
+    "test_persistence",
+    "test_isolation",
+    "test_cognee_off",
+    "test_improve",
+    "test_forget",
+    "test_server",
+]
 
 
 def main() -> int:

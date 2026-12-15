@@ -1,0 +1,380 @@
+"""Grudge web API: Hollowbrook over HTTP, for the web UI.
+
+    POST /api/act    {character, action} -> {decision, event_id}
+    GET  /api/state  -> {characters: [...], events: [...]}
+    GET  /api/graph  -> {nodes: [...], edges: [...], highlight: [...]}
+    POST /api/reset
+
+Run:  make run     (or: ../.venv/bin/uvicorn server:app --port 8000)
+
+Everything a character decides comes from grudge.react, which is a runtime
+Cognee recall. The server keeps only what a page needs between requests: the
+latest decision per character and the progress of events on their way into
+the graph. Kill it and start it again and it reads both back out of Cognee.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import threading
+from concurrent.futures import Future
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+from uuid import uuid4
+
+from cognee.infrastructure.llm.LLMGateway import LLMGateway
+from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+import grudge
+from grudge import memory, town
+
+WEB = Path(__file__).resolve().parent / "web"
+# Asking every character once at startup shows each one's standing straight
+# after a restart. It is a handful of metered recalls; GRUDGE_WARM=0 skips it.
+WARM = os.environ.get("GRUDGE_WARM", "1") != "0"
+
+_lock = threading.Lock()
+_events: list[dict] = []  # {id, text, status}: pending -> cognifying -> stored (or failed)
+_decisions: dict[str, grudge.Decision] = {}  # latest decision per character
+_latest: str | None = None  # who decided last; the graph highlight follows them
+_game = 0  # goes up at every reset, so an answer asked before it is not kept after it
+
+
+class Act(BaseModel):
+    character: str = Field(min_length=1, max_length=60)
+    action: str = Field(min_length=1, max_length=500)
+
+
+def _character(name: str) -> str:
+    """The cast member a request names, as the lore spells it."""
+    wanted = name.strip().lower()
+    for person in town.cast():
+        if person["name"].lower() == wanted:
+            return person["name"]
+    raise HTTPException(status_code=404, detail="No such character in Hollowbrook.")
+
+
+def _mood(decision: grudge.Decision | None) -> str:
+    """A display label for a decision. Bands on the decided price; nothing per character."""
+    if decision is None:
+        return "unknown"  # nobody has asked this character yet
+    if decision.refuse:
+        return "banned"
+    if decision.price_multiplier >= 1.5:
+        return "hostile"
+    if decision.price_multiplier > 1.1:
+        return "wary"
+    return "calm"
+
+
+def _track(text: str) -> dict:
+    """Start following an event on its way into the graph."""
+    entry = {"id": uuid4().hex, "text": text, "status": "pending"}
+    with _lock:
+        _events.append(entry)
+    return entry
+
+
+def _follow(entry: dict, start, who_knows=lambda result: []) -> None:
+    """Run a background SDK call for an event, keeping its status current.
+
+    start(on_status) returns the SDK's Future. Once the event is stored, the
+    characters it reached are asked again, so their standing reflects it.
+    """
+
+    def on_status(status: str) -> None:
+        entry["status"] = status
+
+    def done(future: Future) -> None:
+        if future.cancelled() or future.exception():
+            entry["status"] = "failed"
+            return
+        entry["status"] = "stored"
+        if game == _game:
+            _ask_in_background(who_knows(future.result()))
+
+    game = _game
+    start(on_status).add_done_callback(done)
+
+
+def _ask(name: str, action: str | None = None) -> grudge.Decision:
+    """One runtime recall and decision for a character, kept as their latest."""
+    global _latest
+    game = _game
+    decision = grudge.react(name, action) if action else grudge.react(name)
+    with _lock:
+        if game == _game:
+            _decisions[name] = decision
+            _latest = name
+    return decision
+
+
+def _ask_in_background(names: list[str]) -> None:
+    def ask(name: str) -> None:
+        game = _game
+        try:
+            decision = grudge.react(name)
+        except Exception:  # noqa: BLE001  a failed refresh keeps the previous standing
+            return
+        with _lock:
+            if game == _game:
+                _decisions[name] = decision
+
+    known = {person["name"].lower(): person["name"] for person in town.cast()}
+    for name in dict.fromkeys(known[n.lower()] for n in names if n.lower() in known):
+        threading.Thread(target=ask, args=(name,), daemon=True).start()
+
+
+class Intent(BaseModel):
+    """Which memory operation the player's words call for."""
+
+    kind: Literal["insult", "buy", "apologize", "favor", "amnesia", "other"]
+    drinker: str = Field(
+        default="",
+        description="For amnesia only: the name of the character who drinks the potion. "
+        "Empty if the player drinks it, or if nobody is named.",
+    )
+
+
+# Routes the player's words to a memory operation. It knows nothing about the
+# town, and it never says how anyone reacts.
+_SORT = """A player in a town game says or does something to a character. Sort it into one kind:
+- insult: the player insults, mocks, cheats, threatens or otherwise wrongs the character.
+- apologize: the player says sorry or takes back something they did.
+- favor: the player helps the character, gives them something, or does them a good turn.
+- amnesia: an amnesia potion is bought, given or drunk. Also set drinker.
+- buy: the player asks to buy something, asks about prices, or makes ordinary small talk that nobody would hold on to.
+- other: anything else a witness would remember."""
+
+
+# "insult", or "insult: your bread is stale". Anything looser is read by the LLM,
+# so a sentence that merely starts with one of these words is not misrouted.
+_KEYWORD = re.compile(
+    r"(?P<kind>insult|buy|apologize|favor|amnesia)\s*[.!]?\s*(?::\s*(?P<words>.*))?$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _intent(name: str, action: str) -> tuple[str, str, str]:
+    """What the player is doing: (kind, their words, who drinks the potion)."""
+    if keyword := _KEYWORD.match(action.strip()):  # the API's own keywords need no reading
+        return keyword["kind"].lower(), (keyword["words"] or "").strip(), name
+    intent = memory.run(
+        LLMGateway.acreate_structured_output(
+            text_input=f"CHARACTER: {name}\nPLAYER: {action.strip()}",
+            system_prompt=_SORT,
+            response_model=Intent,
+        )
+    )
+    return intent.kind, action.strip(), intent.drinker
+
+
+def _perform(name: str, action: str) -> tuple[grudge.Decision, str | None]:
+    """Map one player action onto the SDK. Returns the decision and the event id, if any.
+
+    The event texts below describe the player's side only. How anyone takes
+    it is decided later, at recall time.
+    """
+    kind, words, drinker = _intent(name, action)
+    everyone = lambda told: [name, *told]  # noqa: E731  the witness and whoever they told
+
+    if kind == "buy":
+        return _ask(name, f'The player says: "{words}"' if words else None), None
+
+    if kind == "amnesia":
+        cast = {person["name"].lower(): person["name"] for person in town.cast()}
+        drinker = cast.get(drinker.strip().lower())
+        if not drinker:  # the player drank it, or nobody did: no character forgets anything
+            return _ask(name, f'The player says: "{words}"'), None
+        entry = _track(f"{drinker} drank the amnesia potion.")
+        forgotten = threading.Event()
+
+        def start(on_status):
+            def heard(status: str) -> None:
+                on_status(status)
+                forgotten.set()  # the drinker's records are gone; the others are relearning
+
+            future = grudge.drink_amnesia(drinker, heard)
+            future.add_done_callback(lambda _: forgotten.set())
+            return future
+
+        _follow(entry, start)
+        forgotten.wait()
+        if drinker == name:
+            return _ask(name), entry["id"]
+        _ask_in_background([drinker])
+        return _ask(name, f'The player says: "{words}"'), entry["id"]
+
+    if kind == "apologize":
+        words = words or "I am sorry for what I did. It was wrong of me."
+        entry = _track(f"The player apologized to {name}: {words}")
+        _follow(entry, lambda status: grudge.apologize(name, words, status), everyone)
+        return _ask(name, f'The player apologizes to you, saying: "{words}"'), entry["id"]
+
+    if kind == "favor":
+        words = words or f"I helped {name} with a day's work and asked for nothing in return."
+        entry = _track(f"The player did {name} a favor: {words}")
+        _follow(entry, lambda status: grudge.favor(name, words, status), everyone)
+        return _ask(name, f'The player does you a favor: "{words}"'), entry["id"]
+
+    if kind == "insult":
+        said = f', saying: "{words}"' if words else ""
+        text = (
+            f"The player insulted {name} to their face{said}. "
+            f"{name} felt humiliated and angry at the player."
+        )
+    else:
+        text = f'The player said or did this to {name}: "{words}"'
+    entry = _track(text)
+    _follow(entry, lambda status: grudge.remember(name, text, status), everyone)
+    return _ask(name, text), entry["id"]
+
+
+def _restore() -> None:
+    """After a start: load the town if this store is empty, then read back what it holds."""
+    if not memory.is_loaded():
+        entry = _track("Loading the town's lore and past events into Cognee.")
+        entry["status"] = "cognifying"
+        try:
+            memory.load_town()
+        except Exception:  # noqa: BLE001
+            entry["status"] = "failed"
+            return
+        entry["status"] = "stored"
+    stored = [
+        {"id": record["id"], "text": record["text"], "status": "stored"}
+        for record in memory.live_records()
+    ]
+    with _lock:
+        _events[:0] = stored
+    if WARM:
+        _ask_in_background([person["name"] for person in town.cast()])
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    threading.Thread(target=_restore, daemon=True).start()
+    yield
+    memory.flush()
+
+
+app = FastAPI(title="Grudge", lifespan=lifespan)
+
+
+@app.post("/api/act")
+def act(body: Act) -> dict:
+    name = _character(body.character)
+    try:
+        decision, event_id = _perform(name, body.action)
+    except HTTPException:
+        raise
+    except Exception as error:  # noqa: BLE001  Cognee or the LLM failed: say so, without a stack trace
+        raise HTTPException(
+            status_code=502, detail=f"{name}'s memory could not be reached ({type(error).__name__})."
+        ) from error
+    return {"decision": decision.model_dump(), "event_id": event_id}
+
+
+@app.get("/api/state")
+def state() -> dict:
+    with _lock:
+        decisions, events = dict(_decisions), [dict(entry) for entry in _events]
+    characters = []
+    for person in town.cast():
+        decision = decisions.get(person["name"])
+        characters.append(
+            {
+                **person,
+                # 1.0 is the base price itself: no decision has changed it yet.
+                "price_multiplier": decision.price_multiplier if decision else 1.0,
+                "mood": _mood(decision),
+            }
+        )
+    return {"characters": characters, "events": events}
+
+
+_PLUMBING = {"is_a", "belongs_to_set", "contains", "is_part_of", "made_from"}
+
+
+@app.get("/api/graph")
+def graph() -> dict:
+    """The town's memory as Cognee holds it: entities, and the ties between them."""
+    nodes, edges = memory.graph()
+    properties = dict(nodes)
+    in_town, kind = set(), {}
+    for source, target, label, _ in edges:
+        set_name = properties.get(target, {}).get("name", "")
+        if label == "belongs_to_set" and (
+            set_name == memory.LORE_SET or set_name.startswith("knows_")
+        ):
+            in_town.add(source)
+        elif label == "is_a":
+            kind[source] = properties.get(target, {}).get("name", "")
+    shown = {
+        node_id for node_id in in_town if properties.get(node_id, {}).get("type") == "Entity"
+    }
+    return {
+        "nodes": [
+            {
+                "id": str(node_id),
+                "label": properties[node_id].get("name", ""),
+                "type": kind.get(node_id, ""),
+            }
+            for node_id in sorted(shown, key=str)
+        ],
+        "edges": [
+            {"source": str(source), "target": str(target), "label": label}
+            for source, target, label, _ in edges
+            if source in shown and target in shown and label not in _PLUMBING
+        ],
+        "highlight": _highlight({properties[i].get("name", "").lower(): str(i) for i in shown}),
+    }
+
+
+def _highlight(node_ids: dict[str, str]) -> list[str]:
+    """Graph ids along the gossip path behind the latest decision.
+
+    The path is read from Cognee's stored records: whoever witnessed something
+    and told the deciding character, if that decision cites them, then the
+    deciding character. Empty when the decision used no memory.
+    """
+    with _lock:
+        name, decision = _latest, _decisions.get(_latest or "")
+    if not name or not decision or not decision.memories_used:
+        return []
+    cited = " ".join(decision.memories_used).lower()
+    path = []
+    for record in memory.live_records():
+        teller = record["witness"]
+        if name in record["told"] and re.search(rf"\b{re.escape(teller.lower())}\b", cited):
+            path.append(teller)
+    ids = [node_ids.get(person.lower()) for person in dict.fromkeys([*path, name])]
+    return [node_id for node_id in ids if node_id]
+
+
+@app.post("/api/reset")
+def reset() -> dict:
+    """Start the game over: the whole town forgets the player. Lore and past events stay."""
+    global _latest, _game
+    with _lock:
+        _game += 1  # from here on, answers asked before the reset are dropped
+    try:
+        forgotten = memory.forget().result()
+    except Exception as error:  # noqa: BLE001
+        raise HTTPException(
+            status_code=502, detail=f"The town could not forget ({type(error).__name__})."
+        ) from error
+    with _lock:
+        _game += 1
+        _events.clear()
+        _decisions.clear()
+        _latest = None
+    return {"ok": True, "forgotten": forgotten}
+
+
+if WEB.is_dir():  # the UI, when its branch is merged in
+    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")

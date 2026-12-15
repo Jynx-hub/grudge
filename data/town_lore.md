@@ -33,3 +33,12 @@ Hollowbrook is a small market town at the foot of the Grey Hills. Its people kno
 - Characters tell close friends and family what they witnessed, so a grudge can reach someone who was never there.
 - A character who holds a grudge may refuse to sell, raise prices (often doubling them), or ban the offender.
 - An apology or a favor can soften a grudge. Drinking Wenna's amnesia potion makes a character forget one grudge.
+
+## Town map symbols
+
+- Mara: 🍞
+- Bram: ⚒️
+- Oswin: 🍺
+- Hilda: 🛡️
+- Wenna: 🌿
+- Aldous: 📜
