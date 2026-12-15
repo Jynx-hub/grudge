@@ -15,7 +15,7 @@
     edge: "rgba(196, 164, 120, 0.45)",
     glow: "#ffd27a",
     gold: "#f0b048",
-    mood: { calm: "#8fc27a", wary: "#e8bd4a", hostile: "#ee7440", banned: "#d8372c" },
+    mood: { calm: "#8fc27a", wary: "#e8bd4a", hostile: "#e5483b", banned: "#9b958c" },
     kind: { event: "#d9b77a", grudge: "#d8372c", family: "#7fb3a6", other: "#8f7a5d" },
   };
 
@@ -40,6 +40,10 @@
     return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
   }
 
+  // Shared with app.js, which reads the same graph to label the gossip arcs in the 3D town.
+  Grudge.kindOfNode = kindOf;
+  Grudge.prettifyLabel = prettify;
+
   Grudge.createGraph = function createGraph(canvas, tip) {
     const ctx = canvas.getContext("2d");
     const stage = canvas.parentElement;
@@ -56,6 +60,7 @@
     let alpha = 0;
     let hover = null;
     let drag = null;
+    let needsLayout = false; // data arrived while the panel was closed
 
     function radius(n) {
       return (n.kind === "character" ? 23 : 8) * u;
@@ -78,6 +83,18 @@
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       alpha = Math.max(alpha, 0.3);
+      if (needsLayout) {
+        needsLayout = false;
+        settle();
+      }
+    }
+
+    // First layout: place everything, then run the simulation ahead so it opens already settled.
+    function settle() {
+      place();
+      alpha = 1;
+      for (let i = 0; i < 260; i++) tick();
+      alpha = 0.1;
     }
 
     // New nodes start near something they are linked to, so they drift in from a neighbour.
@@ -145,14 +162,17 @@
       });
 
       if (!W || !H) resize();
-      place();
-      if (changed) {
-        if (wasEmpty) {
-          alpha = 1;
-          for (let i = 0; i < 260; i++) tick();
-        }
-        alpha = Math.max(alpha, wasEmpty ? 0.1 : 0.7);
+      if (!W || !H) {
+        // The panel is closed, so there is no size to lay out in yet. resize() does it on open.
+        needsLayout = true;
+        return;
       }
+      if (wasEmpty && changed) {
+        settle();
+        return;
+      }
+      place();
+      if (changed) alpha = Math.max(alpha, 0.7);
     }
 
     function tick() {
@@ -423,12 +443,13 @@
     }
 
     function frame(now) {
+      requestAnimationFrame(frame);
+      if (!stage.clientWidth) return; // panel closed: leave the frame budget to the 3D town
       tick();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       drawEdges(now);
       drawNodes(now);
-      requestAnimationFrame(frame);
     }
 
     function nodeAt(x, y) {

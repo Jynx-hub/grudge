@@ -2,6 +2,9 @@
 // remembered events and the gossip graph all come from the backend (or from
 // mock.js in mock mode). The only text authored here is what the PLAYER says
 // through the quick buttons.
+//
+// The town itself is drawn in 3D by scene.js (Three.js). This file hands it the
+// same data the 2D panels show and nothing more.
 (function () {
   "use strict";
 
@@ -37,6 +40,8 @@
   };
 
   let graphView = null;
+  let town3d = null; // the 3D town, once scene.js has loaded
+  let gossipSig = "";
   let pollTimer = null;
   let pollCount = 0;
   let thinkingTimer = null;
@@ -104,6 +109,8 @@
 
   // ---------- town ----------
 
+  // The roster strip under the 3D town: the same cast, as buttons. It is also the whole
+  // town view when the 3D scene cannot load.
   function renderTown() {
     const root = $("town");
     root.replaceChildren();
@@ -114,7 +121,6 @@
           text: S.bootError ? `The town is out of reach. ${S.bootError.message}` : "Waking the town…",
         })
       );
-      return;
     }
     for (const c of S.characters) {
       const m = multiplierOf(c.price_multiplier);
@@ -126,25 +132,47 @@
           {
             type: "button",
             class: [
-              "card",
-              KNOWN_MOODS.includes(mood) ? `card-${mood}` : "",
+              "chip",
+              KNOWN_MOODS.includes(mood) ? `chip-${mood}` : "",
               same(c.name, S.selected) ? "is-selected" : "",
               thinking ? "is-thinking" : "",
             ].join(" "),
             ariaPressed: String(same(c.name, S.selected)),
+            title: c.role ? `${c.name}, ${c.role}` : c.name,
             onclick: () => selectCharacter(c.name),
           },
-          el("span", { class: "card-emoji", text: c.emoji || "❔" }),
-          el("span", { class: "card-name", text: c.name }),
-          el("span", { class: "card-role", text: c.role || "" }),
           el(
             "span",
-            { class: "card-foot" },
-            el("span", { class: `card-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
+            { class: "chip-who" },
+            el("span", { class: "chip-emoji", text: c.emoji || "❔" }),
+            el("span", { class: "chip-name", text: c.name })
+          ),
+          el(
+            "span",
+            { class: "chip-foot" },
+            el("span", { class: `chip-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
             moodChip(c.mood)
           )
         )
       );
+    }
+    syncScene();
+  }
+
+  // The 3D town gets exactly what the roster shows: the cast as /api/state returned it.
+  function syncScene() {
+    if (!town3d) return;
+    const rebuilt = town3d.setCast(
+      S.characters.map((c) => {
+        const m = multiplierOf(c.price_multiplier);
+        return { name: c.name, role: c.role, emoji: c.emoji, mood: c.mood, priceText: formatMultiplier(m), priceTone: priceClass(m) };
+      })
+    );
+    town3d.setSelected(S.selected);
+    town3d.setThinking(S.turn && S.turn.status === "thinking" ? S.turn.character : null);
+    if (rebuilt) {
+      gossipSig = ""; // new stalls: the arcs have to be drawn again
+      updateGossip();
     }
   }
 
@@ -153,6 +181,7 @@
     renderTown();
     renderAction();
     $("action-text").focus();
+    if (town3d) town3d.focus([name]);
   }
 
   // ---------- action box ----------
@@ -375,6 +404,139 @@
     graphView.setData(S.graph, S.characters);
     const lit = (S.graph.highlight || []).length;
     $("graph-note").textContent = lit ? "glowing: what the last reaction recalled" : "who knows whom, and what they saw";
+    updateGossip();
+  }
+
+  function setGraphOpen(open) {
+    $("graph-panel").hidden = !open;
+    $("btn-graph").setAttribute("aria-pressed", String(open));
+    measureStage();
+  }
+
+  // ---------- gossip in the 3D town ----------
+
+  // Works out, from /api/graph alone, the hops the last reaction's memory travelled between
+  // characters: [{from, to, label}] in order. `highlight` gives the path and the edges give
+  // the tie. Nothing about who is related to whom lives in this file.
+  function gossipHops() {
+    const castNames = new Map(S.characters.map((c) => [String(c.name).toLowerCase(), c.name]));
+    const nameOf = new Map(); // node id -> character name
+    const idsOf = new Map(); // character name -> node ids
+    const labelOf = new Map();
+    const kindOf = new Map();
+    for (const n of S.graph.nodes) {
+      const id = String(n.id);
+      const label = String(n.label == null ? n.id : n.label);
+      const name = castNames.get(label.toLowerCase()) || castNames.get(id.toLowerCase());
+      labelOf.set(id, Grudge.prettifyLabel(label));
+      kindOf.set(id, Grudge.kindOfNode(n.type));
+      if (!name) continue;
+      nameOf.set(id, name);
+      idsOf.set(name, [...(idsOf.get(name) || []), id]);
+    }
+    const links = new Map(); // node id -> [{to, label}], both directions
+    for (const e of S.graph.edges) {
+      const a = String(e.source);
+      const b = String(e.target);
+      const label = Grudge.prettifyLabel(e.label);
+      links.set(a, [...(links.get(a) || []), { to: b, label }]);
+      links.set(b, [...(links.get(b) || []), { to: a, label }]);
+    }
+
+    // The tie between two characters, read off the graph: a direct edge if there is one,
+    // otherwise the shortest route through shared nodes such as a family.
+    function tie(from, to) {
+      const goals = new Set(idsOf.get(to) || []);
+      let trails = (idsOf.get(from) || []).map((id) => ({ id, parts: [] }));
+      const seen = new Set(trails.map((t) => t.id));
+      for (let depth = 0; depth < 3 && trails.length; depth++) {
+        const found = [];
+        const next = [];
+        for (const trail of trails) {
+          for (const link of links.get(trail.id) || []) {
+            if (goals.has(link.to)) {
+              found.push([...trail.parts, link.label]);
+            } else if (!seen.has(link.to) && !nameOf.has(link.to) && kindOf.get(link.to) !== "event") {
+              seen.add(link.to);
+              next.push({ id: link.to, parts: [...trail.parts, link.label, labelOf.get(link.to)] });
+            }
+          }
+        }
+        if (found.length) {
+          const parts = depth === 0 ? found.flat() : found[0];
+          return [...new Set(parts.filter(Boolean))].slice(0, 3).join(" · ");
+        }
+        trails = next;
+      }
+      return "";
+    }
+
+    const done = S.turn && S.turn.status === "done" ? S.turn : null;
+    let chain = [];
+    for (const id of S.graph.highlight || []) {
+      const name = nameOf.get(String(id));
+      if (name && name !== chain[chain.length - 1]) chain.push(name);
+    }
+    // A path that does not end at whoever just spoke belongs to an older reaction.
+    if (done && chain.length && !same(chain[chain.length - 1], done.character)) chain = [];
+    if (chain.length > 1) {
+      return chain.slice(1).map((to, i) => ({ from: chain[i], to, label: tie(chain[i], to) }));
+    }
+
+    // No hop between characters: if the reaction still cited memories, they were its own.
+    const who = done ? findCharacter(done.character) : null;
+    const cited = done && Array.isArray(done.decision.memories_used) ? done.decision.memories_used.length : 0;
+    return who && cited ? [{ from: who.name, to: who.name, label: "" }] : [];
+  }
+
+  // Plays the arcs for the last reaction, once per reaction, and frames whoever is on the path.
+  function updateGossip() {
+    if (!town3d) return;
+    const waiting = S.turn && S.turn.status !== "done";
+    const hops = waiting ? [] : gossipHops();
+    const sig = JSON.stringify(hops) + (S.turn ? S.turn.startedAt : "");
+    if (sig === gossipSig) return;
+    gossipSig = sig;
+    town3d.setGossip(hops);
+    const onPath = [...new Set(hops.flatMap((hop) => [hop.from, hop.to]))];
+    if (onPath.length > 1) town3d.focus(onPath);
+  }
+
+  // Tells the 3D town which part of the window the panels leave uncovered, so it frames itself there.
+  function measureStage() {
+    if (!town3d) return;
+    const stage = $("stage").getBoundingClientRect();
+    const graph = $("graph-panel");
+    const top = $("btn-overview").getBoundingClientRect().bottom; // below the row of stage buttons
+    const floor = (graph.hidden ? $("town") : graph).getBoundingClientRect().top;
+    town3d.setFreeRect({ x: stage.left, y: top, w: stage.width, h: floor - top });
+  }
+
+  // Three.js comes from a CDN through the import map in index.html. If it cannot load (offline,
+  // blocked, no WebGL) the roster, the chat and the 2D graph still run the whole town.
+  async function loadScene() {
+    const note = $("scene-note");
+    const slow = setTimeout(() => {
+      note.textContent = "Still fetching the 3D town from the CDN… everything else already works.";
+      note.hidden = false;
+    }, 8000);
+    try {
+      const { createTownScene } = await import("./scene.js");
+      town3d = createTownScene($("scene"), $("scene-labels"), { onSelect: selectCharacter });
+      document.body.classList.add("has-3d");
+      note.hidden = true;
+      measureStage();
+      syncScene();
+      updateGossip();
+    } catch (err) {
+      console.error(err);
+      note.textContent =
+        "The 3D town could not load (Three.js comes from a CDN and needs WebGL). Everything else still works: pick a townsperson below.";
+      note.hidden = false;
+      setGraphOpen(true);
+    } finally {
+      clearTimeout(slow);
+    }
   }
 
   // ---------- data ----------
@@ -466,6 +628,8 @@
     renderTown();
     renderAction();
     renderResponse();
+    updateGossip(); // clears the arcs of the previous reaction
+    if (town3d) town3d.focus([character]);
 
     try {
       const result = await S.client.act(character, text);
@@ -512,6 +676,7 @@
       S.freshEventId = null;
       S.awaitingEventId = null;
       renderResponse();
+      if (town3d) town3d.focus([]);
     } catch (err) {
       S.turn = { character: S.selected || "The town", action: "Reset town", status: "error", error: err.message };
       renderResponse();
@@ -550,11 +715,17 @@
       refresh({ graph: true }).then(schedulePoll);
     });
     $("btn-reset").addEventListener("click", resetTown);
+    $("btn-graph").addEventListener("click", () => setGraphOpen($("graph-panel").hidden));
+    $("btn-overview").addEventListener("click", () => town3d && town3d.focus([]));
+    const watcher = new ResizeObserver(measureStage);
+    watcher.observe($("stage"));
+    watcher.observe($("town"));
   }
 
   async function boot() {
     wire();
     graphView = Grudge.createGraph($("graph"), $("graph-tip"));
+    loadScene(); // not awaited: the panels work while Three.js is still on its way
     renderTown();
     renderAction();
     renderResponse();
@@ -575,6 +746,7 @@
     if (conn.mode === "mock") {
       document.body.classList.add("is-mock");
       $("mock-banner").hidden = false;
+      $("scene-mock").hidden = false;
       $("mock-reason").textContent = `${conn.reason} · fake responses from mock.js, not Cognee`;
     }
     if (conn.error) {
