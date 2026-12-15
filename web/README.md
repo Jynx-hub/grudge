@@ -87,7 +87,7 @@ POST /api/aldous {question}
 Notes for whoever implements the backend:
 
 - **The cast comes from `/api/state`.** The UI renders the characters it is given, in that order. Nothing about who exists or who is related is in the frontend.
-- `mood` is one of `calm`, `wary`, `hostile`, `banned`. Event `status` is one of `pending`, `cognifying`, `stored`. Other values are shown as plain text.
+- `mood` is one of `calm`, `wary`, `hostile`, `banned`. Event `status` is one of `pending`, `cognifying`, `stored`, or `failed` when the write did not reach Cognee (a failed apology or favor never gets `improved`). Other values are shown as plain text.
 - `improved` is on an apology or favor event once `cognee.improve()` has run for it, and names the character whose grudge it softened. The UI then shows "<name>'s grudge softened (Cognee improve)" on the reply and in the memory log. Events without it show no note.
 - `highlight` is the path the last reaction recalled, **in order**, ending at the character who reacted, for example `[<event id>, <Mara's node id>, <Bram's node id>]`. In the 2D graph every edge whose two ends are both in the list glows, and a spark walks the list in order. An event id in `highlight` also marks that entry as "recalled" in the memory log.
 - **The 3D gossip arcs come from the same `highlight`.** The characters in it, in order, are the hops: `[event, Mara, Bram]` draws one arc, Mara to Bram. A `highlight` that does not end at the character who just reacted is treated as stale and ignored. Without at least two characters in it there is no arc, only the spiral for "used its own memories" (when `memories_used` is not empty).
