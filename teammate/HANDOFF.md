@@ -14,16 +14,15 @@
 | # | Task | Status |
 |---|---|---|
 | 1 | Snyk security (5%) | Scans done and written up. **Not done:** the `app-security-score` run, and a rescan after Steven's fix. |
-| 2 | Impact number (20%) | Done: `teammate/impact.md`. Check with Sailaxman that Steven received it. |
+| 2 | Impact number (20%) | Done: `teammate/impact.md` on the `impact-qa` branch. Check with Sailaxman that Steven received it. |
 | 3 | Demo owner (10%) | Not started: rehearse twice, and record `grudge-demo-backup.mov` around 3:45. |
 | 4 | Pitch deck (optional) | Not started. |
-| 5 | QA break-testing | Done in mock mode only: `teammate/qa.md`. The real backend is untested. |
+| 5 | QA break-testing | Done in mock mode only: `teammate/qa.md` on the `impact-qa` branch. The potion bug is fixed on main (`b4649ce`). The real backend is untested. |
 
 ## What's in `teammate/`
 | File | What it is |
 |---|---|
-| `impact.md` | Pitch line: "Baldur's Gate 3 shipped a script of over 2 million words…", with sources and a Starfield alternate. Totals cover all dialogue, not only reactions. |
-| `qa.md` | Bugs, most severe first. **#1: the "Drink amnesia potion" button probably makes nobody forget on the real backend.** Includes demo rules. |
+| `impact.md`, `qa.md` | Moved to the `impact-qa` branch. |
 | `snyk-findings.md` | A one-page Snyk summary for Steven. |
 | `snyk-technical-report.md` | The full report: method, every finding, and whether Grudge actually runs the vulnerable code. |
 | `snyk-raw/` | Raw Snyk outputs, with local paths replaced by `<repo>`. |
@@ -83,4 +82,4 @@ Five slides in a dark medieval look:
 2. A demo GIF or screenshot.
 3. How memory works: the Cognee graph, per-character memory, and gossip from Mara to her cousin Bram.
 4. Entire: the decision checkpoint, and Aldous explaining how the town was built.
-5. The impact number (`impact.md`) and the `grudge.react()` SDK.
+5. The impact number (`impact.md` on `impact-qa`) and the `grudge.react()` SDK.
