@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import insulted_town, react, reuse_flag, run
+from harness import in_scope, insulted_town, react, reuse_flag, run
 
 DRINK = """
 import os, sys
@@ -33,6 +33,8 @@ def test_forget(reuse: bool = False) -> None:
     drunk = run(DRINK, "Bram")
     print(f"Bram drank the amnesia potion and forgot {drunk['forgotten']} record(s)")
     assert drunk["forgotten"] > 0, "the potion must forget at least one record"
+    assert "player" not in in_scope("Bram"), "nothing left in Bram's part of the graph may mention the player"
+    assert "player" in in_scope("Oswin"), "Oswin's part of the graph must still hold the story"
 
     after = react("Bram")
     assert not after["refuse"], "Bram has forgotten: he must not refuse the player"

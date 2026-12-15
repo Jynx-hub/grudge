@@ -115,6 +115,41 @@ def _knows(name: str) -> str:
 
 async def _cognify() -> None:
     await cognee.cognify(datasets=[DATASET], ontology_file_path=str(ONTOLOGY))
+    await _seal()
+
+
+async def _seal() -> None:
+    """Strip the description from every entity that differently scoped records mention.
+
+    Cognee keeps one description per entity, readable by every node set the
+    entity is in, and each cognify overwrites it with what the newest record
+    said. Left alone, the node for a character the whole town knows would tell
+    everyone what only a few were told, and go on saying it after a forget.
+    What a record said stays where it is scoped: in its own chunk and edges.
+    """
+    town = await _town()
+    if town is None:
+        return
+    async with set_database_global_context_variables(town.id, town.owner_id):
+        engine = await get_graph_engine()
+        nodes, edges = await engine.get_graph_data()
+        properties = dict(nodes)
+        sets: dict = {}
+        for source, target, label, _ in edges:
+            if label == "belongs_to_set":
+                sets.setdefault(source, set()).add(properties.get(target, {}).get("name"))
+        audiences: dict = {}  # entity -> the node-set groups of the chunks that mention it
+        for source, target, label, _ in edges:
+            if label != "contains":
+                continue
+            for chunk, entity in ((source, target), (target, source)):
+                if properties.get(chunk, {}).get("type") == "DocumentChunk":
+                    audiences.setdefault(entity, set()).add(frozenset(sets.get(chunk, ())))
+        for entity, groups in audiences.items():
+            node = properties.get(entity, {})
+            name = node.get("name")
+            if node.get("type") == "Entity" and len(groups) > 1 and node.get("description") != name:
+                await engine.update_node(str(entity), {"description": name})
 
 
 async def _load_town() -> int:
@@ -261,6 +296,7 @@ async def _amend(
                 review_conflicts=False,
                 build_global_context_index=False,
             )
+            await _seal()  # improve cognifies the session, which rewrites descriptions too
             return told
         finally:
             await _drop_session(session)
@@ -351,6 +387,27 @@ async def _graph() -> tuple[list, list]:
 def graph() -> tuple[list, list]:
     """Every node (id, properties) and edge (source, target, label, properties) in the town's graph."""
     return run(_graph())
+
+
+def in_scope(character: str) -> str:
+    """All the text a character's recalls can draw on: the nodes in the lore and in
+    the character's own node set, and the edges between those nodes."""
+    nodes, edges = graph()
+    properties = dict(nodes)
+    mine = {LORE_SET, _knows(character)}
+    visible = {
+        source
+        for source, target, label, _ in edges
+        if label == "belongs_to_set" and properties.get(target, {}).get("name") in mine
+    }
+    fields = ("name", "description", "text")
+    parts = [str(properties[node].get(field) or "") for node in visible for field in fields]
+    parts += [
+        f"{label} {edge.get('edge_text') or ''}"
+        for source, target, label, edge in edges
+        if source in visible and target in visible
+    ]
+    return "\n".join(parts)
 
 
 def _sets(row) -> list[str]:

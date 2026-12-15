@@ -4,6 +4,9 @@ After the player insults Mara, the gossip goes to her family and friends. Hilda
 has no tie to Mara (she is Bram's rival), so nobody tells her: she must treat
 the player as a stranger. Oswin saw it happen, so he must not.
 
+Checked twice: on the graph itself (the nodes and edges in each character's
+scope, no LLM), and on the decisions the two of them make.
+
 Run:  ../.venv/bin/python tests/test_isolation.py [--reuse]
 """
 
@@ -11,11 +14,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import insulted_town, react, reuse_flag
+from harness import in_scope, insulted_town, react, reuse_flag
 
 
 def test_isolation(reuse: bool = False) -> None:
     insulted_town(reuse)
+
+    # The graph itself, before any LLM is asked: nothing Hilda's recalls can
+    # reach mentions the player, while Oswin's scope holds the story.
+    assert "player" not in in_scope("Hilda"), "Hilda's part of the graph must not mention the player"
+    assert "player" in in_scope("Oswin"), "Oswin's part of the graph must hold what the player did"
 
     hilda = react("Hilda")
     assert not hilda["refuse"], "Hilda was never told: she must not refuse the player"

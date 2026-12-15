@@ -63,5 +63,17 @@ def react(character: str) -> dict:
     return decision
 
 
+IN_SCOPE = """
+import sys
+from grudge import memory
+print("RESULT " + __import__("json").dumps({"text": memory.in_scope(sys.argv[1])}))
+"""
+
+
+def in_scope(character: str) -> str:
+    """Everything in the graph a character's recalls can reach, lower-cased. No LLM involved."""
+    return run(IN_SCOPE, character)["text"].lower()
+
+
 def reuse_flag() -> bool:
     return "--reuse" in sys.argv[1:]
