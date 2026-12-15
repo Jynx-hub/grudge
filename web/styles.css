@@ -1602,6 +1602,18 @@ body:not(.has-3d) .stage-hint {
   overflow-wrap: anywhere;
 }
 
+.log-improved,
+.resp-improved {
+  color: var(--calm);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.log-improved {
+  margin-top: 0.25rem;
+}
+
 .log-empty {
   padding: 2rem 0.5rem;
   color: var(--ink-mute);

@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import REPO, STORE, insulted_town, mentions_of_player, reuse_flag, run
 
 INSULT = "Your bread is stale garbage and you are a fraud of a baker."
+APOLOGY = "I am sorry I insulted your bread. It was unkind and untrue, and I regret it."
 CHECKPOINT_ID = "01M9XRD20RT84STP6ZDRRKS62H"  # the entry in data/checkpoint_*.md
 
 # A reused store may have been built before the chronicle existed. Seeing
@@ -167,6 +168,20 @@ def test_server(reuse: bool = False) -> None:
         path = [labels[node_id] for node_id in graph["highlight"][1:]]
         print(f"graph: {len(graph['nodes'])} nodes, {len(graph['edges'])} edges, highlight {path}")
         assert path == ["mara", "bram"], f"the gossip path should run Mara -> Bram, got {path}"
+
+        # Amends reach cognee.improve() through the API: the event says whose grudge it softened.
+        sorry = server.call("POST", "/api/act", {"character": "Mara", "action": "apologize: " + APOLOGY})
+        assert sorry["event_id"], "an apology is remembered, so it has an event id"
+
+        def improved():
+            events = {e["id"]: e for e in server.call("GET", "/api/state")["events"]}
+            assert events[sorry["event_id"]]["status"] != "failed", "the amends did not reach Cognee"
+            return events if events[sorry["event_id"]]["status"] == "stored" else None
+
+        events = _until("cognee.improve() to finish for the apology", improved)
+        assert events[sorry["event_id"]].get("improved") == "Mara", events[sorry["event_id"]]
+        assert "improved" not in events[acted["event_id"]], "only amends are marked as improved"
+        print("Mara's apology event is marked improved: cognee.improve() ran for it")
 
         potion = server.call("POST", "/api/act", {"character": "Bram", "action": "amnesia"})
         assert potion["event_id"]
