@@ -10,6 +10,7 @@ Run:  ../.venv/bin/python tests/test_dev_api.py
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -48,6 +49,14 @@ def test_presets_render_different_rules():
     assert all(text.startswith("## Gossip rules\n\n- ") for text in rules.values())
 
 
+def test_rules_round_like_the_pages_labels():
+    # The sliders step by 0.05, which lands on halves: the page rounds them up, so the rules must too.
+    for share, tenths in ((0.25, 3), (0.45, 5), (0.65, 7), (0.85, 9), (0.3, 3)):
+        knobs = tuning.PRESETS["normal"].model_copy(deep=True)
+        knobs.gossip.pass_on_chance = share
+        assert f"about {tenths} times in 10" in tuning.render_rules(knobs), share
+
+
 def test_tuning_round_trip_and_custom():
     knobs = tuning.PRESETS["ruthless"].model_dump()
     assert client.put("/api/dev/tuning", json=knobs).json()["tuning"]["difficulty"] == "ruthless"
@@ -80,9 +89,15 @@ def test_tuning_rejects_bad_values():
 
 def test_scope_splits_what_a_character_knows():
     records = [
-        {"id": "r1", "at": "2026-12-15T10:00:00", "witness": "Mara", "text": "The player insulted Mara.", "told": ["Bram", "Oswin"]},
-        {"id": "r2", "at": "2026-12-15T10:05:00", "witness": "Bram", "text": "The player haggled with Bram.", "told": []},
-        {"id": "r3", "at": "2026-12-15T10:09:00", "witness": "Hilda", "text": "The player greeted Hilda.", "told": []},
+        {"id": "r1", "at": "2026-12-15T10:00:00", "witness": "Mara", "text": "The player insulted Mara.", "told": ["Bram", "Oswin"],
+         "sets": ["knows_mara", "knows_bram", "knows_oswin", memory.LIVE_SET]},
+        {"id": "r2", "at": "2026-12-15T10:05:00", "witness": "Bram", "text": "The player haggled with Bram.", "told": [],
+         "sets": ["knows_bram", memory.LIVE_SET]},
+        {"id": "r3", "at": "2026-12-15T10:09:00", "witness": "Hilda", "text": "The player greeted Hilda.", "told": [],
+         "sets": ["knows_hilda", memory.LIVE_SET]},
+        # Oswin drank the amnesia potion: the text still names him, his node set is gone.
+        {"id": "r4", "at": "2026-12-15T10:12:00", "witness": "Wenna", "text": "The player cheated Wenna.", "told": ["Oswin"],
+         "sets": ["knows_wenna", memory.LIVE_SET]},
     ]
     nodes = [
         ("set-lore", {"name": memory.LORE_SET}),
@@ -103,6 +118,7 @@ def test_scope_splits_what_a_character_knows():
     try:
         bram = client.get("/api/dev/scope/bram").json()
         hilda = client.get("/api/dev/scope/Hilda").json()
+        oswin = client.get("/api/dev/scope/Oswin").json()
         missing = client.get("/api/dev/scope/Corvin")
     finally:
         memory.live_records, memory.graph = real
@@ -110,9 +126,13 @@ def test_scope_splits_what_a_character_knows():
     assert bram["character"] == "Bram"
     assert [entry["id"] for entry in bram["witnessed"]] == ["r2"]
     assert bram["heard"] == [{"id": "r1", "at": "2026-12-15T10:00:00", "text": "The player insulted Mara.", "from": "Mara"}]
-    assert [entry["id"] for entry in bram["missed"]] == ["r3"]
+    assert [entry["id"] for entry in bram["missed"]] == ["r3", "r4"]
+    assert not any(entry["forgotten"] for entry in bram["missed"])
+    assert [entry["id"] for entry in oswin["heard"]] == ["r1"]  # r4 was told to him, then forgotten
+    assert [(entry["id"], entry["forgotten"]) for entry in oswin["missed"]] == [("r2", False), ("r3", False), ("r4", True)]
     assert bram["nodes"] == {"lore": 2, "own": 2, "graph": 4}
-    assert [entry["id"] for entry in hilda["missed"]] == ["r1", "r2"] and hilda["nodes"]["own"] == 0
+    assert [entry["id"] for entry in hilda["witnessed"]] == ["r3"]
+    assert [entry["id"] for entry in hilda["missed"]] == ["r1", "r2", "r4"] and hilda["nodes"]["own"] == 0
     assert missing.status_code == 404
 
 
@@ -125,6 +145,15 @@ def test_world_preview_reads_any_lore_file():
     saltmarsh = client.post("/api/dev/world/preview", json={"lore": SALTMARSH.read_text(encoding="utf-8")}).json()
     assert saltmarsh["ready"] and len(saltmarsh["characters"]) >= 4
     assert not {person["name"] for person in saltmarsh["characters"]} & {person["name"] for person in town.cast()}
+
+    # A pasted file is untrusted: long runs of spaces must not send the parser backtracking.
+    hostile = (
+        "## Characters\n- **A** — " + " " * 12_000 + "\n"
+        "## Shops and base prices\n- S (A): " + " " * 12_000 + "\n- T (A): " + "1 " * 6_000 + "\n"
+    )
+    started = time.monotonic()
+    assert client.post("/api/dev/world/preview", json={"lore": hostile}).status_code == 200
+    assert time.monotonic() - started < 2, "the lore parser backtracked"
 
     bare = client.post("/api/dev/world/preview", json={"lore": "# Nowhere\n\nJust a paragraph."}).json()
     assert bare["title"] == "Nowhere" and not bare["ready"] and bare["characters"] == []

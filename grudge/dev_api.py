@@ -2,7 +2,7 @@
 
     GET  /api/dev/tuning             -> {tuning, presets, rules, current_rules, published}
     PUT  /api/dev/tuning   {Tuning}  -> the same, after saving
-    GET  /api/dev/scope/{character}  -> what that character knows, and what they do not
+    GET  /api/dev/scope/{character}  -> what that character knows, and what they do not (or forgot)
     POST /api/dev/world/preview {lore} -> the cast and sections found in a lore file
 
 Nothing here calls an LLM or writes to Cognee. The tuning is saved to a file
@@ -80,22 +80,28 @@ def scope(character: str) -> dict:
             status_code=502, detail=f"{name}'s memory could not be read ({type(error).__name__})."
         ) from error
 
+    # Whether a character knows a record is its node set. The text only says how they
+    # came to know it, and still names them after an amnesia potion took it away.
+    mine = memory._knows(name)
     witnessed, heard, missed = [], [], []
     for record in records:
         entry = {"id": record["id"], "at": record["at"], "text": record["text"]}
-        if record["witness"] == name:
+        named = record["witness"] == name or name in record["told"]
+        if mine not in record["sets"]:
+            missed.append(
+                {**entry, "witness": record["witness"], "told": record["told"], "forgotten": named}
+            )
+        elif record["witness"] == name:
             witnessed.append({**entry, "told": record["told"]})
-        elif name in record["told"]:
-            heard.append({**entry, "from": record["witness"]})
         else:
-            missed.append({**entry, "witness": record["witness"], "told": record["told"]})
+            heard.append({**entry, "from": record["witness"]})
 
     set_names = {node_id: properties.get("name", "") for node_id, properties in nodes}
     members: dict[str, set] = {}
     for source, target, label, _ in edges:
         if label == "belongs_to_set":
             members.setdefault(set_names.get(target, ""), set()).add(source)
-    lore, own = members.get(memory.LORE_SET, set()), members.get(memory._knows(name), set())
+    lore, own = members.get(memory.LORE_SET, set()), members.get(mine, set())
     everyone = set().union(*(ids for title, ids in members.items() if title.startswith("knows_")), lore)
     return {
         "character": name,

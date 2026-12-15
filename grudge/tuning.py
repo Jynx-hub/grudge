@@ -12,7 +12,9 @@ Pure Python: no Cognee call, no LLM call.
 from __future__ import annotations
 
 import json
+import math
 import os
+import threading
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -21,6 +23,7 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError
 REPO = Path(__file__).resolve().parent.parent
 FILE = Path(os.environ.get("GRUDGE_TUNING") or REPO / ".grudge_tuning.json")
 SECTION = "Gossip rules"  # the lore section a Tuning rewrites
+_saving = threading.Lock()  # the API saves from a thread pool, one knob move after another
 
 Share = Annotated[float, Field(ge=0.0, le=1.0)]
 # Both end up inside the rendered rules, so neither may carry markup or a line break.
@@ -118,8 +121,9 @@ def save(tuning: Tuning, path: Path | None = None) -> Tuning:
     path = path or FILE
     stored = normalize(tuning)
     partial = path.with_name(path.name + ".part")
-    partial.write_text(json.dumps(stored.model_dump(), indent=2) + "\n", encoding="utf-8")
-    partial.replace(path)
+    with _saving:
+        partial.write_text(json.dumps(stored.model_dump(), indent=2) + "\n", encoding="utf-8")
+        partial.replace(path)
     return stored
 
 
@@ -129,7 +133,7 @@ def _number(value: float) -> str:
 
 def _often(share: float) -> str:
     """A share as lore would say it: "always", "about 6 times in 10", "never"."""
-    tenths = round(share * 10)
+    tenths = math.floor(share * 10 + 0.5)  # halves up, as the page's own labels round
     if tenths >= 10:
         return "always"
     if tenths <= 0:

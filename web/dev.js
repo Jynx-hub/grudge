@@ -32,7 +32,8 @@
     shownNodes: new Set(), // graph node ids the projection draws: the cast and their families
     graphView: null,
     saveTimer: null,
-    saveSeq: 0,
+    saving: false,
+    saveAgain: false, // a knob moved while a save was in flight
     inspected: null,
     snippet: "python",
   };
@@ -212,11 +213,13 @@
   }
 
   function tieBoxes() {
-    const labels = [...new Set(S.ties.map((tie) => tie.label))].filter((label) => TIE_LABEL.test(label)).sort();
+    const inGraph = new Set(S.ties.map((tie) => tie.label).filter((label) => TIE_LABEL.test(label)));
+    const chosen = S.tuning.gossip.carried_by;
+    // A saved tie the graph does not hold stays listed, or there would be no way to untick it.
+    const labels = [...new Set([...inGraph, ...chosen])].sort();
     if (!labels.length) {
       return [el("p", { class: "hint", text: "The graph holds no ties between characters yet, so there is nothing to pick from." })];
     }
-    const chosen = S.tuning.gossip.carried_by;
     const boxes = labels.map((label) => {
       const id = `tie-${label.replace(/[^A-Za-z]/g, "-")}`;
       const box = el("input", { type: "checkbox", id, checked: chosen.includes(label) });
@@ -227,7 +230,8 @@
         S.tuning.gossip.carried_by = labels.filter((each) => next.has(each));
         tuningChanged();
       });
-      return el("span", { class: "tie" }, box, el("label", { htmlFor: id, text: pretty(label) }));
+      const name = inGraph.has(label) ? pretty(label) : `${pretty(label)} · not in the graph`;
+      return el("span", { class: "tie" }, box, el("label", { htmlFor: id, text: name }));
     });
     return [
       el("div", { class: "ties" }, ...boxes),
@@ -255,20 +259,32 @@
     S.saveTimer = setTimeout(saveTuning, SAVE_DELAY_MS);
   }
 
+  // One save at a time, so the file always ends up holding the latest knobs.
   async function saveTuning() {
-    const seq = ++S.saveSeq;
+    if (S.saving) {
+      S.saveAgain = true;
+      return;
+    }
+    S.saving = true;
     try {
       const view = await S.dev.saveTuning(S.tuning);
-      if (seq !== S.saveSeq) return; // a later change is already on its way
-      S.tuning.difficulty = view.tuning.difficulty;
-      S.rules = view.rules;
-      renderPresets();
-      renderRules();
-      setSaveState(
-        S.mode === "mock" ? "MOCK · kept in this page only" : "Saved to .grudge_tuning.json · the game is unchanged"
-      );
+      if (!S.saveAgain) {
+        S.tuning.difficulty = view.tuning.difficulty;
+        S.rules = view.rules;
+        renderPresets();
+        renderRules();
+        setSaveState(
+          S.mode === "mock" ? "MOCK · kept in this page only" : "Saved to .grudge_tuning.json · the game is unchanged"
+        );
+      }
     } catch (err) {
-      if (seq === S.saveSeq) setSaveState(err.message, true);
+      if (!S.saveAgain) setSaveState(err.message, true);
+    } finally {
+      S.saving = false;
+      if (S.saveAgain) {
+        S.saveAgain = false;
+        saveTuning();
+      }
     }
   }
 
@@ -417,7 +433,9 @@
     const reached = outcomes.filter((outcome) => outcome.hit && outcome.hit.hop > 0).length;
     let note = `Word reaches ${reached} of the other ${S.cast.length - 1} characters.`;
     if (!S.ties.length) note = "The graph holds no ties between characters yet, so nobody else can hear of it.";
-    else if (!gossip.carried_by.length) note += " No ties are picked, so the projection follows every tie in the graph.";
+    else if (gossip.carried_by.length && !S.ties.some((tie) => gossip.carried_by.includes(tie.label))) {
+      note = "None of the picked ties are in the graph, so nobody else can hear of it. Untick them under Gossip spread.";
+    } else if (!gossip.carried_by.length) note += " No ties are picked, so the projection follows every tie in the graph.";
     if (offences > smarts.memory_depth) note += ` Only the last ${smarts.memory_depth} of the ${offences} offences are weighed.`;
     $("proj-note").textContent = note;
 
@@ -510,7 +528,7 @@
     $("list-missed").replaceChildren(
       ...memoryItems(
         scope.missed,
-        (entry) => `${entry.at} · ${entry.witness} saw it, ${toldTo(entry.told)}`,
+        (entry) => `${entry.at} · ${entry.witness} saw it, ${toldTo(entry.told)}${entry.forgotten ? ` · ${name} forgot it` : ""}`,
         `Nothing has passed ${name} by.`
       )
     );
