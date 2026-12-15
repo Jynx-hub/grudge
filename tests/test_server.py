@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import REPO, STORE, in_scope, insulted_town, reuse_flag
+from harness import REPO, STORE, insulted_town, mentions_of_player, reuse_flag
 
 INSULT = "Your bread is stale garbage and you are a fraud of a baker."
 
@@ -150,7 +150,8 @@ def test_server(reuse: bool = False) -> None:
     finally:
         server.stop()
     for name in names:
-        assert "player" not in in_scope(name), f"after a reset {name}'s graph must not mention the player"
+        leaked = mentions_of_player(name)
+        assert not leaked, f"after a reset {name}'s graph must not mention the player: {leaked[:5]}"
 
 
 if __name__ == "__main__":

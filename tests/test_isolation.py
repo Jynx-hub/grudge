@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import in_scope, insulted_town, react, reuse_flag
+from harness import insulted_town, mentions_of_player, react, reuse_flag
 
 
 def test_isolation(reuse: bool = False) -> None:
@@ -22,8 +22,9 @@ def test_isolation(reuse: bool = False) -> None:
 
     # The graph itself, before any LLM is asked: nothing Hilda's recalls can
     # reach mentions the player, while Oswin's scope holds the story.
-    assert "player" not in in_scope("Hilda"), "Hilda's part of the graph must not mention the player"
-    assert "player" in in_scope("Oswin"), "Oswin's part of the graph must hold what the player did"
+    leaked = mentions_of_player("Hilda")
+    assert not leaked, f"Hilda's part of the graph must not mention the player: {leaked[:5]}"
+    assert mentions_of_player("Oswin"), "Oswin's part of the graph must hold what the player did"
 
     hilda = react("Hilda")
     assert not hilda["refuse"], "Hilda was never told: she must not refuse the player"
