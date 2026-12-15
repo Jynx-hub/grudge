@@ -334,13 +334,32 @@
   // player, runs them out of town. Once per decision: a line already acted on is not replayed.
   let watchHeard = null;
   function callTheWatch() {
-    if (!town3d) return;
+    if (!town3d || town3d.expelling()) return;
     const guard = S.characters.find((c) => /\bguard\b/i.test(String(c.role || "")));
     if (!guard || !guard.line) return;
     const mood = String(guard.mood || "").toLowerCase();
     if (mood !== "hostile" && mood !== "banned") return;
     if (watchHeard === guard.line) return;
     if (town3d.confront(guard.name, guard.line, guard.refuse === true)) watchHeard = guard.line;
+  }
+
+  // Five stars: the town throws the player out. Who comes is the server's holders list, each
+  // with the line their own decision returned, so the crowd is only as big as the gossip
+  // really spread. Once per climb to five: it can happen again only after the stars drop.
+  let mobDone = false;
+  function callTheMob() {
+    if (!town3d || !S.wanted) return;
+    if ((Number(S.wanted.stars) || 0) < 5) {
+      mobDone = false;
+      return;
+    }
+    if (mobDone) return;
+    const holders = Array.isArray(S.wanted.holders) ? S.wanted.holders : [];
+    const mob = holders
+      .map((name) => findCharacter(name))
+      .filter((c) => c && c.line)
+      .map((c) => ({ name: c.name, line: String(c.line) }));
+    if (mob.length && town3d.expel(mob)) mobDone = true;
   }
 
   // ---------- response ----------
@@ -866,6 +885,7 @@
       renderAction();
       renderLog();
       renderWanted();
+      callTheMob();
       callTheWatch();
       if (S.turn && S.turn.status === "done") renderResponse();
       if (graphView) graphView.setData(S.graph, S.characters);

@@ -41,6 +41,12 @@ const FOLLOW = { distance: 12.5, lift: 0.42 }; // where the camera rides behind 
 const CHAT_MS = 5200;
 const SAY_MS = 9000;
 const CONFRONT_MS = 4200; // how long the guard has her say before the player is marched off
+const TELL_MS = 4600; // how long each of a mob says their piece before the march begins
+const TELL_GAP = 1100; // ...and how far apart they start, so the lines come one after another
+const GATHER_MS = 14000; // longest a mob waits for its slowest member before it gets on with it
+const MARCH = 2.4; // the player's pace when the town walks them out: under STROLL, so the mob keeps up
+const MARCH_MS = 25000; // a march that has stalled on something ends at the gate anyway
+const ROAD_HALF = 1.5; // half the width the player can use on the road out through the south gate
 
 const key = (name) => String(name == null ? "" : name).toLowerCase();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -258,7 +264,11 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     }
     const far = Math.hypot(pos.x, pos.z);
     const edge = bound - 0.9;
-    if (far > edge) {
+    if (far > edge && pos.z > 0 && Math.abs(pos.x) < 2.7) {
+      // Out through the south gate: the road runs on to the end of the lane.
+      pos.x = clamp(pos.x, -ROAD_HALF, ROAD_HALF);
+      pos.z = Math.min(pos.z, bound + 14);
+    } else if (far > edge) {
       pos.x *= edge / far;
       pos.z *= edge / far;
     }
@@ -954,6 +964,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     player.auto = null;
     chosen = null;
     courier = null;
+    expulsion = null; // its crowd is about to be torn down
     hovered = null;
     for (const shop of shopList) {
       shop.texture.dispose();
@@ -1142,7 +1153,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       return;
     }
     const onButton = document.activeElement && document.activeElement.tagName === "BUTTON";
-    if (near && !ev.repeat && (ev.code === "KeyE" || (ev.code === "Enter" && !onButton))) {
+    if (near && !expulsion && !ev.repeat && (ev.code === "KeyE" || (ev.code === "Enter" && !onButton))) {
       ev.preventDefault(); // or the key would be typed into the chat box it is about to open
       if (handlers.onTalk) handlers.onTalk(near.name);
     }
@@ -1171,7 +1182,25 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     const ax = (held.right ? 1 : 0) - (held.left ? 1 : 0);
     const az = (held.up ? 1 : 0) - (held.down ? 1 : 0);
     let speed = 0;
-    if (ax || az) {
+    if (expulsion) {
+      // In the town's hands: the keys do nothing. On the march, the player goes where they are taken.
+      player.auto = null;
+      const to = expulsion.phase === "marching" ? expulsion.route[0] : null;
+      if (to) {
+        move.set(to.x - p.x, 0, to.z - p.z);
+        const left = move.length();
+        if (left < 0.4) {
+          expulsion.route.shift();
+        } else {
+          move.divideScalar(left);
+          if (expulsion.slip > 0) {
+            expulsion.slip -= dt;
+            move.set(move.x - move.z * 0.9, 0, move.z + move.x * 0.9).normalize();
+          }
+          speed = MARCH;
+        }
+      }
+    } else if (ax || az) {
       // Keys steer relative to where the camera is looking.
       player.auto = null;
       camera.getWorldDirection(fwd);
@@ -1208,6 +1237,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       collide(p);
       const went = Math.hypot(p.x - fromX, p.z - fromZ);
       if (player.auto && went < speed * dt * 0.4) player.auto.slip = 0.5;
+      if (expulsion && went < speed * dt * 0.4) expulsion.slip = 0.5;
       speed = Math.min(speed, went / Math.max(dt, 0.001)); // the legs follow the ground actually covered
       player.face = Math.atan2(move.x, move.z);
     } else if (near) {
@@ -1248,6 +1278,11 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
   function arrive(shop, now) {
     const p = shop.person;
+    if (p.mob) {
+      // Caught up with the player: from here they keep to their place round them.
+      if (p.state === "mobbing") p.state = "holding";
+      return;
+    }
     if (p.state === "confronting") {
       // Face to face with the player: say what their own decision said, then (maybe) march them off.
       p.state = "arresting";
@@ -1263,6 +1298,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     } else {
       p.state = "home";
       p.visit = null;
+      p.dismissed = false;
     }
   }
 
@@ -1273,6 +1309,56 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     setNear(null);
     player.pos.set(0, 0, plaza + 6);
     startFollow(900);
+  }
+
+  // ---------- the town throws the player out ----------
+
+  let expulsion = null; // {mob: [shop], phase: "gathering" | "telling" | "marching", until, route, slip}
+
+  // Where the i-th of n mob members stands round the player: spread over the north side of
+  // them, so the way south to the gate stays open and the crowd walks them towards it.
+  function mobSlot(i, n) {
+    const a = n === 1 ? 0 : -1.9 + (3.8 * i) / (n - 1);
+    return { x: Math.sin(a) * 1.5, z: -Math.cos(a) * 1.5 };
+  }
+
+  function stepExpulsion(now) {
+    const ex = expulsion;
+    if (!ex) return;
+    if (ex.phase === "gathering") {
+      if (now < ex.until && ex.mob.some((shop) => shop.person.state !== "holding")) return;
+      // All round the player: each says the line their own decision returned, one after another.
+      ex.phase = "telling";
+      ex.mob.forEach((shop, i) => {
+        shop.person.mob.tellAt = now + i * TELL_GAP;
+      });
+      ex.until = now + (ex.mob.length - 1) * TELL_GAP + TELL_MS;
+    } else if (ex.phase === "telling") {
+      for (const shop of ex.mob) {
+        const m = shop.person.mob;
+        if (m.tellAt && now >= m.tellAt) {
+          m.tellAt = 0;
+          speak(shop, shop.name, m.line, Math.max(TELL_MS, ex.until - now + 2500));
+        }
+      }
+      if (now < ex.until) return;
+      // Down to the road, then along it and out through the gate.
+      ex.phase = "marching";
+      ex.until = now + MARCH_MS;
+      ex.route = [new THREE.Vector3(0, 0, Math.max(plaza + 1, player.pos.z)), new THREE.Vector3(0, 0, bound + 5)];
+      setNear(null);
+      chosen = null;
+    } else if (ex.phase === "marching") {
+      if (ex.route.length && now < ex.until) return;
+      player.pos.set(0, 0, bound + 5); // a stalled march still ends outside the gate
+      expulsion = null;
+      for (const shop of ex.mob) {
+        shop.person.mob = null;
+        shop.person.dismissed = true;
+        goHome(shop);
+      }
+      if (handlers.onExpelled) handlers.onExpelled(ex.mob.map((shop) => shop.name));
+    }
   }
 
   function goHome(shop) {
@@ -1334,7 +1420,9 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       }
     }
     const picked = player.auto ? player.auto.shop : null;
-    if (picked) {
+    if (expulsion) {
+      setNear(null); // in the town's hands, nobody is there to talk to
+    } else if (picked) {
       // On the way to someone the player picked: nobody passed on the way takes over.
       if (picked.person.away < NEAR) setNear(picked);
       else if (near && near.person.away > NEAR + 0.7) setNear(null);
@@ -1348,7 +1436,16 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     for (const shop of shopList) {
       const p = shop.person;
       // The player is talking to them: stay put. Someone coming for the player keeps coming.
-      const busy = (shop === near || key(shop.name) === thinking) && p.state !== "confronting";
+      // A crowd that has just put the player out does not stop for them on the way home.
+      const busy = (shop === near || key(shop.name) === thinking) && p.state !== "confronting" && !p.mob && !p.dismissed;
+      if (p.mob) {
+        // Keep to their place round the player, wherever the player is now.
+        const slot = mobSlot(p.mob.index, p.mob.count);
+        const tx = me.x + slot.x;
+        const tz = me.z + slot.z;
+        if (!p.path.length && Math.hypot(tx - p.pos.x, tz - p.pos.z) > 0.15) p.path.push(new THREE.Vector3());
+        if (p.path.length) p.path[p.path.length - 1].set(tx, 0, tz);
+      }
       if (p.state === "confronting" && p.path.length === 1) {
         // Head for wherever the player is now, stopping an arm's length short.
         const gap = Math.hypot(me.x - p.pos.x, me.z - p.pos.z) || 1;
@@ -1382,9 +1479,9 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
       if (!speed) {
         const other = p.state === "chatting" ? p.visit.host : p.guest;
-        if (p.state === "arresting" || shop === near || (!other && p.state === "home" && p.away < 6)) {
+        if (p.mob || p.state === "arresting" || shop === near || (!other && p.state === "home" && p.away < 6)) {
           // Turn to the player; someone who has banned them turns their back instead.
-          p.face = Math.atan2(me.x - p.pos.x, me.z - p.pos.z) + (shop.mood === "banned" ? Math.PI : 0);
+          p.face = Math.atan2(me.x - p.pos.x, me.z - p.pos.z) + (shop.mood === "banned" && !p.mob ? Math.PI : 0);
         } else if (other) {
           p.face = Math.atan2(other.person.pos.x - p.pos.x, other.person.pos.z - p.pos.z);
         } else if (p.state === "home") {
@@ -1875,6 +1972,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     govern(ms);
     const dt = Math.min(ms / 1000, 0.1);
 
+    stepExpulsion(now);
     stepPlayer(now, dt);
     stepVisits(now);
     stepWander(now);
@@ -1999,6 +2097,44 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       p.path = [shop.door.clone(), player.pos.clone()];
       if (shop.inside && p.pos.distanceTo(shop.inside) < 0.5) p.path.unshift(shop.inside.clone());
       return true;
+    },
+
+    // mob: [{name, line}], everyone who holds a grudge against the player, each with the line
+    // their own latest decision returned. They leave whatever they are doing, close in round
+    // the player, have their say, and walk the player out through the south gate.
+    expel(mob) {
+      if (expulsion) return true;
+      const list = (Array.isArray(mob) ? mob : [])
+        .map((m) => ({ shop: shops.get(key(m && m.name)), line: m && m.line }))
+        .filter((m) => m.shop && m.line);
+      if (!list.length) return false;
+      if (reducedMotion) {
+        for (const m of list) speak(m.shop, m.shop.name, m.line, SAY_MS);
+        runOutOfTown();
+        player.pos.set(0, 0, bound + 5);
+        return true;
+      }
+      release(false);
+      player.auto = null;
+      chosen = null;
+      list.forEach((m, index) => {
+        const p = m.shop.person;
+        if (p.visit && p.visit.host.person.guest === m.shop) p.visit.host.person.guest = null;
+        p.visit = null;
+        p.confront = null; // a guard already on her way comes as one of the crowd
+        p.state = "mobbing";
+        p.mob = { line: String(m.line), index, count: list.length, tellAt: 0 };
+        p.path = [m.shop.door.clone(), new THREE.Vector3()];
+        if (m.shop.inside && p.pos.distanceTo(m.shop.inside) < 0.5) p.path.unshift(m.shop.inside.clone());
+      });
+      expulsion = { mob: list.map((m) => m.shop), phase: "gathering", until: performance.now() + GATHER_MS, route: [], slip: 0 };
+      startFollow(900);
+      return true;
+    },
+
+    // True while the town is throwing the player out.
+    expelling() {
+      return expulsion !== null;
     },
 
     // True while the player is steering with the keys.
