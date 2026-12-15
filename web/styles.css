@@ -1000,13 +1000,6 @@ body:not(.has-3d) .stage-hint {
   grid-column: 1 / -1;
 }
 
-.quick-target {
-  margin-left: auto;
-  color: var(--ink-mute);
-  font-size: 0.85rem;
-  font-style: italic;
-}
-
 /* ---------- response ---------- */
 
 .response {

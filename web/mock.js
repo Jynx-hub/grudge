@@ -54,7 +54,8 @@
 
   function classify(action) {
     const a = action.toLowerCase();
-    if (/potion|amnesia/.test(a)) return "potion";
+    // The API's `amnesia` keyword, or the potion being given. The player drinking it themselves changes nobody.
+    if (/^amnesia\s*[.!]?\s*(:|$)/.test(a.trim()) || /\bgive\b.*\b(potion|amnesia)/.test(a)) return "potion";
     if (/sorry|apolog|forgive/.test(a)) return "apologize";
     if (/insult|garbage|stale|trash|ugly|stupid|worthless|awful|terrible|hate|rotten|cheat|fool|steal|stole|spit/.test(a)) return "insult";
     if (/favor|favour|help|gift|repair|free of charge/.test(a)) return "favor";
@@ -154,26 +155,24 @@
         }
         return { ev };
       }
-      if (kind === "potion" && character === "Wenna") {
-        const worst = CAST.map((c) => c.name).sort((a, b) => grudge[b] - grudge[a])[0];
-        if (grudge[worst] <= 0) {
-          return { ev: addEvent("potion", character, "The player drank Wenna's amnesia potion. Nobody held a grudge to forget."), forgot: null };
-        }
-        grudge[worst] = 0;
+      if (kind === "potion") {
+        // As on the server: the one handed the potion drinks it, and only they forget.
+        const forgot = knownTo(character).some((ev) => ev.kind !== "potion");
+        grudge[character] = 0;
         for (const ev of events) {
-          if (ev.kind === "insult") delete ev.chain[worst];
+          if (ev.kind !== "lore") delete ev.chain[character];
         }
-        return { ev: addEvent("potion", character, `The player drank Wenna's amnesia potion. ${worst} forgot their grudge.`), forgot: worst };
+        return { ev: addEvent("potion", character, `${character} drank the amnesia potion.`), forgot };
       }
       return { ev: addEvent(kind, character, `The player said to ${character}: "${quote}".`) };
     }
 
     function lineFor(kind, character, outcome, source) {
       const { mood } = standing(character);
-      if (kind === "potion" && character === "Wenna") {
+      if (kind === "potion") {
         return outcome.forgot
-          ? `Drink deep. There. ${outcome.forgot} no longer remembers why they were cross with you.`
-          : "Nothing to forget, dear. Nobody in Hollowbrook holds a grudge against you.";
+          ? "Odd taste, that. Now, have we met? Good day to you, traveler."
+          : "Odd taste, that. Good day to you, traveler.";
       }
       if (kind === "insult") return "How dare you! I will remember this, and so will everyone I talk to.";
       if (mood === "banned") return "Out. I don't serve you, and I won't be asked twice.";
