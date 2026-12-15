@@ -33,6 +33,7 @@
 | `e9c4913` | 0 | 17 (2 Critical, 5 High, 9 Medium, 1 Low) |
 | `f019955` | 2 Low | 17 (same) |
 | `5a64660` (main at 2:40 PM) | 2 Low (same two) | not rerun; `requirements.txt` unchanged, so still 17 |
+| `8d50fca` (main at 3:08 PM) | **6 Low** (2 above + 4 new in `grudge/purse.py`, `grudge/tuning.py`) | not rerun; `requirements.txt` unchanged, so still 17 |
 
 - **The 2 Low findings:** path traversal in `scripts/serve_seed.py`, lines 74 (`copytree`) and 78 (`rmtree`), from commit `99ce5bd`. The fix is in §3.4 of the report, and **Steven applies it**.
 - **The 17 dependency findings:** all come through `cognee` (and `mcp`). None has a fix that can be applied, so **don't change any pins.** The report's §5 has the analysis; most are in parts of those packages Grudge never runs.

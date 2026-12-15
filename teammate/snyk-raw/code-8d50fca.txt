@@ -1,0 +1,54 @@
+
+Testing <repo> ...
+
+Open Issues
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 4e85e6bc-0860-4562-9445-c170ca37cd7f
+   Path: grudge/purse.py, line 16
+   Info: Unsanitized input from an environment variable flows into pathlib.Path, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to manipulate arbitrary files.
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 543c3b94-3712-4e73-a2b8-fdbe1cc0d040
+   Path: grudge/tuning.py, line 24
+   Info: Unsanitized input from an environment variable flows into pathlib.Path, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to manipulate arbitrary files.
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 995f029e-e2ce-4a9e-a886-cfdf93896aae
+   Path: grudge/purse.py, line 37
+   Info: Unsanitized input from an environment variable flows into replace, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to manipulate arbitrary files.
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 62f9627f-f21c-4fb2-9efd-b087a82fca72
+   Path: grudge/tuning.py, line 126
+   Info: Unsanitized input from an environment variable flows into replace, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to manipulate arbitrary files.
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 4444397b-3919-4738-bb82-70cdcf9277bf
+   Path: scripts/serve_seed.py, line 74
+   Info: Unsanitized input from a command line argument flows into shutil.copytree, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to read arbitrary files.
+
+ ✗ [LOW] Path Traversal
+   Finding ID: 1cc48e16-802e-4cfc-871d-53e3a0da932e
+   Path: scripts/serve_seed.py, line 78
+   Info: Unsanitized input from a command line argument flows into shutil.rmtree, where it is used as a path. This may result in a Path Traversal vulnerability and allow an attacker to remove arbitrary files.
+
+
+
+╭────────────────────────────────────────────────────╮
+│ Test Summary                                       │
+│                                                    │
+│   Organization:      sailorman22                   │
+│   Test type:         Static code analysis          │
+│   Project path:      <repo>         │
+│                                                    │
+│   Total issues:   6                                │
+│   Ignored issues: 0 [ 0 HIGH  0 MEDIUM  0 LOW ]    │
+│   Open issues:    6 [ 0 HIGH  0 MEDIUM  6 LOW ]    │
+╰────────────────────────────────────────────────────╯
+    
+💡 Tip
+
+   To view ignored issues, use the --include-ignores option.
+                                                            
+

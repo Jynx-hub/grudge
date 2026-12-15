@@ -1,12 +1,37 @@
-# Snyk findings (main at f019955, rescanned Dec 15 about 2:20 PM PT)
+# Snyk findings (main at 8d50fca, rescanned Dec 15 about 3:08 PM PT)
 
 ## Summary
-| Scan | e9c4913 (2:15 PM) | f019955 (2:20 PM) |
-|---|---|---|
-| Snyk Code (our source) | 0 issues | **2 low** (new, from the always-on server commit 99ce5bd) |
-| Dependencies (`requirements.txt`, 174 packages) | 17 issues | **17 issues**: 2 critical, 5 high, 9 medium, 1 low (unchanged) |
+| Scan | e9c4913 (2:15 PM) | f019955 (2:20 PM) | **8d50fca (3:08 PM, latest main)** |
+|---|---|---|---|
+| Snyk Code (our source) | 0 issues | 2 Low | **6 Low** |
+| Dependencies (`requirements.txt`, 174 packages) | 17 issues | 17 issues | **17 issues**: 2 critical, 5 high, 9 medium, 1 low. `requirements.txt` hasn't changed, so this wasn't rerun. |
 
-## New Snyk Code findings: `scripts/serve_seed.py`
+All 6 code findings are the same rule: **Path Traversal (`python/PT`), Low.** None is High or Medium.
+
+## New at 8d50fca: environment variables used as file paths
+These came in with the Dev Console and shop wares work (`grudge/purse.py`, `grudge/tuning.py`).
+
+| Severity | File and line | What Snyk flags |
+|---|---|---|
+| Low | `grudge/purse.py:16` | `GRUDGE_PURSE` env var → `pathlib.Path` |
+| Low | `grudge/purse.py:37` | the same path → `replace` (file write) |
+| Low | `grudge/tuning.py:24` | `GRUDGE_TUNING` env var → `pathlib.Path` |
+| Low | `grudge/tuning.py:126` | the same path → `replace` (file write) |
+
+**Real risk: very low.** Only whoever starts the server can set these paths. The API never takes a path from a request: `PUT` on tuning saves to the fixed `FILE`, the same pattern as the existing `GRUDGE_STORE`. An attacker who could set the server's environment variables would already control the machine.
+
+**Fix options (Steven applies through Claude):**
+- **Simplest:** if the override isn't needed for the demo, drop the env var and always use `REPO / ".grudge_purse.json"` and `REPO / ".grudge_tuning.json"`.
+- **Or confine the paths:**
+  ```python
+  FILE = Path(os.environ.get("GRUDGE_PURSE") or REPO / ".grudge_purse.json").resolve()
+  if not FILE.is_relative_to(REPO.parent):
+      raise RuntimeError(f"GRUDGE_PURSE must be inside {REPO.parent}")
+  ```
+  Do the same for `GRUDGE_TUNING`.
+- **Or ignore them in Snyk** with the reason: "Path comes only from the operator's environment, never from a request."
+
+## Still open since f019955: `scripts/serve_seed.py`
 | Severity | Line | Issue |
 |---|---|---|
 | Low | 74 | Path Traversal: a command-line path flows into `shutil.copytree` |
@@ -58,7 +83,9 @@ All 17 are in packages pulled in by `cognee==1.6.13` (httpx is also used by `mcp
 | Low | litellm 1.113.5 | Incorrect Authorization | SNYK-PYTHON-LITELLM-17391455 |
 
 ## What to say in the pitch
-Once the `serve_seed.py` fix lands and a rescan shows 0: "Snyk Code found 0 issues in our source. The open dependency findings come from our memory library's dependency tree." Until then, say "2 low findings in a local setup script".
+Once all 6 are fixed or ignored and a rescan shows 0: "Snyk Code found 0 issues in our source. The open dependency findings come from our memory library's dependency tree."
+
+Until then: "Snyk Code finds no High or Medium issues in our source, only 6 Low path warnings where operator-set paths are used."
 
 Don't claim zero vulnerabilities.
 

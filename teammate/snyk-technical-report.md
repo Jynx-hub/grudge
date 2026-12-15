@@ -1,5 +1,13 @@
 # Grudge security report: Snyk scans
 
+> **Update, 3:08 PM PT (main at `8d50fca`):** Snyk Code now reports **6 Low** findings, all Path Traversal (`python/PT`):
+> - the 2 in `scripts/serve_seed.py` covered below
+> - **4 new ones** in `grudge/purse.py` (lines 16, 37) and `grudge/tuning.py` (lines 24, 126), where the `GRUDGE_PURSE` and `GRUDGE_TUNING` env vars set file paths
+>
+> Only the operator sets those, and no request can, so the risk is very low. Fixes are in `snyk-findings.md`.
+>
+> `requirements.txt` hasn't changed, so the 17 dependency findings stand. Raw output: `snyk-raw/code-8d50fca.*`. The rest of this report describes the scan at `f019955`.
+
 **Commit scanned:** `main` at `f019955` ("Merge always-on into main"). An earlier code scan of `e9c4913` is included for comparison.
 **Date:** December 15, 2026, about 2:20 PM PT.
 **Tool:** Snyk CLI 1.1309.1, run by Sailaxman. Snyk Code (SAST) scanned the source; Snyk Open Source (SCA) scanned the dependencies.
