@@ -295,9 +295,16 @@ async def _drop_session(session_id: str) -> None:
 
 
 async def _recall(
-    node_sets: list[str], question: str, response_model=None, session_id: str | None = None
+    node_sets: list[str],
+    question: str,
+    response_model=None,
+    session_id: str | None = None,
+    only_context: bool = False,
 ) -> list:
     """One graph recall scoped to node sets, answered from the graph alone.
+
+    With only_context Cognee stops after retrieval: the result is the question
+    and the graph context it found for it, and no model writes an answer.
 
     Cognee puts a session's earlier questions and answers in front of the next
     answer, and without a session id it uses one default session for the whole
@@ -316,6 +323,7 @@ async def _recall(
             response_model=response_model,
             session_id=session_id,
             feedback_influence=FEEDBACK_INFLUENCE,
+            only_context=only_context,
         )
     finally:
         if throwaway:
@@ -478,8 +486,8 @@ def amend(
     return _in_background(_amend(character, event_text, grudge_question, on_status))
 
 
-async def _recall_text(character: str, question: str) -> str:
-    results = await _recall([LORE_SET, _knows(character)], question)
+async def _recall_text(character: str, question: str, only_context: bool = False) -> str:
+    results = await _recall([LORE_SET, _knows(character)], question, only_context=only_context)
     return "\n".join(text for r in results if (text := getattr(r, "text", None)))
 
 
@@ -488,13 +496,19 @@ def recall(character: str, question: str) -> str:
     return run(_recall_text(character, question))
 
 
-async def _recall_all(character: str, questions: list[str]) -> list[str]:
-    return list(await asyncio.gather(*(_recall_text(character, q) for q in questions)))
+async def _recall_all(character: str, questions: list[str], only_context: bool) -> list[str]:
+    return list(
+        await asyncio.gather(*(_recall_text(character, q, only_context) for q in questions))
+    )
 
 
-def recall_all(character: str, questions: list[str]) -> list[str]:
-    """Several scoped recalls at once, so they cost one recall's wait."""
-    return run(_recall_all(character, questions))
+def recall_all(character: str, questions: list[str], only_context: bool = False) -> list[str]:
+    """Several scoped recalls at once, so they cost one recall's wait.
+
+    With only_context each result is the graph context Cognee retrieved for the
+    question, not an answer written from it: one model call fewer per recall.
+    """
+    return run(_recall_all(character, questions, only_context))
 
 
 async def _dataset(name: str):

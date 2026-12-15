@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from concurrent.futures import Future
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -46,6 +46,7 @@ _recorded: dict[str, tuple[str, str]] = {}  # event id -> (witness, how the text
 _decisions: dict[str, grudge.Decision] = {}  # latest decision per character
 _latest: str | None = None  # who decided last; the graph highlight follows them
 _game = 0  # goes up at every reset, so an answer asked before it is not kept after it
+_recalls = ThreadPoolExecutor(thread_name_prefix="grudge-recall")  # recalls started ahead of their decision
 
 
 class Act(BaseModel):
@@ -112,11 +113,19 @@ def _follow(entry: dict, start, who_knows=lambda result: []) -> None:
     start(on_status).add_done_callback(done)
 
 
-def _ask(name: str, action: str | None = None) -> grudge.Decision:
-    """One runtime recall and decision for a character, kept as their latest."""
+def _ask(
+    name: str, action: str | None = None, early: tuple[int, Future] | None = None
+) -> grudge.Decision:
+    """One runtime recall and decision for a character, kept as their latest.
+
+    early is this character's recall when the caller has already started it,
+    with the game it was started in: a reset since then means it is not kept.
+    """
     global _latest
-    game = _game
-    decision = grudge.react(name, action) if action else grudge.react(name)
+    game, recalled = early if early else (_game, None)
+    memories = recalled.result() if recalled is not None else None
+    args = (name, action) if action else (name,)
+    decision = grudge.react(*args, recalled=memories)
     with _lock:
         if game == _game:
             _decisions[name] = decision
@@ -190,17 +199,20 @@ def _perform(name: str, action: str) -> tuple[grudge.Decision, str | None]:
     The event texts below describe the player's side only. How anyone takes
     it is decided later, at recall time.
     """
+    # What the character remembers does not depend on what the player's words
+    # turn out to be, so the recall runs while they are being sorted.
+    early = (_game, _recalls.submit(grudge.recall_for, name))
     kind, words, drinker = _intent(name, action)
     everyone = lambda told: [name, *told]  # noqa: E731  the witness and whoever they told
 
     if kind == "buy":
-        return _ask(name, f'The player says: "{words}"' if words else None), None
+        return _ask(name, f'The player says: "{words}"' if words else None, early), None
 
     if kind == "amnesia":
         cast = {person["name"].lower(): person["name"] for person in town.cast()}
         drinker = cast.get(drinker.strip().lower())
         if not drinker:  # the player drank it, or nobody did: no character forgets anything
-            return _ask(name, f'The player says: "{words}"'), None
+            return _ask(name, f'The player says: "{words}"', early), None
         entry = _track(f"{drinker} drank the amnesia potion.")
         forgotten = threading.Event()
 
@@ -216,21 +228,21 @@ def _perform(name: str, action: str) -> tuple[grudge.Decision, str | None]:
         _follow(entry, start)
         forgotten.wait()
         if drinker == name:
-            return _ask(name), entry["id"]
+            return _ask(name), entry["id"]  # recalled again: the first recall predates the potion
         _ask_in_background([drinker])
-        return _ask(name, f'The player says: "{words}"'), entry["id"]
+        return _ask(name, f'The player says: "{words}"', early), entry["id"]
 
     if kind == "apologize":
         words = words or "I am sorry for what I did. It was wrong of me."
         entry = _track(f"The player apologized to {name}: {words}", name, words)
         _follow(entry, lambda status: grudge.apologize(name, words, status), everyone)
-        return _ask(name, f'The player apologizes to you, saying: "{words}"'), entry["id"]
+        return _ask(name, f'The player apologizes to you, saying: "{words}"', early), entry["id"]
 
     if kind == "favor":
         words = words or f"I helped {name} with a day's work and asked for nothing in return."
         entry = _track(f"The player did {name} a favor: {words}", name, words)
         _follow(entry, lambda status: grudge.favor(name, words, status), everyone)
-        return _ask(name, f'The player does you a favor: "{words}"'), entry["id"]
+        return _ask(name, f'The player does you a favor: "{words}"', early), entry["id"]
 
     if kind == "insult":
         said = f', saying: "{words}"' if words else ""
@@ -242,7 +254,7 @@ def _perform(name: str, action: str) -> tuple[grudge.Decision, str | None]:
         text = f'The player said or did this to {name}: "{words}"'
     entry = _track(text, name)
     _follow(entry, lambda status: grudge.remember(name, text, status), everyone)
-    return _ask(name, text), entry["id"]
+    return _ask(name, text, early), entry["id"]
 
 
 def _restore() -> None:
