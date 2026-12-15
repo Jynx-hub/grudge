@@ -42,7 +42,7 @@ Judges score five weighted criteria plus security. "Projects where memory feels 
 | App explains its own development | Checkpoint excerpt plus its ID loaded into Cognee, so the app answers a question about how it was built. | Aldous the Town Historian. Planned. | [ ] |
 | Memory that learns | `improve` or a feedback loop makes the graph better during the demo. | An apology or favor softens a grudge. Planned. | [ ] |
 | Cognee MCP server | The agent reads and writes memory through the Cognee MCP server, not only the Python SDK. | Not planned. | [ ] |
-| Ontology grounding | A domain ontology so the graph uses our entities and relations. | Character, Family, Event, Grudge. Planned. | [ ] |
+| Ontology grounding | A domain ontology so the graph uses our entities and relations. | `data/hollowbrook_ontology.owl` (Character, Family, Event, Grudge, Town, Custom and their ties) grounds every cognify and is rendered into the extraction prompt. Proof: `tests/test_ontology.py`. On the `ontology` branch, not merged yet. | [x] |
 | Multi-agent shared memory | Two or more agents on one graph, isolated where it matters. | Each character is an agent on one shared graph, scoped to what it witnessed or was told. Planned. | [ ] |
 | Agent actions, not just answers | The agent takes real actions based on what it recalls. | Changing a price, refusing a sale and banning the player are in-game actions. The PDF's examples are external ones (a ticket, a PR, a message), so this may not count. | [ ] |
 | Entire Trails and review agents | Open a Trail with review agents configured and act on at least one finding. | Not planned. | [ ] |

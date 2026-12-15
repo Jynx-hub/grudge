@@ -14,6 +14,24 @@
 | 5 | Aldous + Entire checkpoint memory | pending |
 | 6 | Snyk scan + fixes | pending |
 
+## Side branch — Ontology grounding (2026-12-15, worktree `../grudge-ontology`, branch `ontology`)
+**Done:** The OWL file now drives extraction as well as labelling it. `grudge/ontology.py` reads `data/hollowbrook_ontology.owl` and renders its classes, ties and comments into cognify's `custom_prompt`; the same file still goes to `ontology_file_path`. The stored graph holds grounded Character, Family, Event, Grudge, Town and Custom entities and uses the ontology's edge names.
+**Files touched:** `data/hollowbrook_ontology.owl`, `grudge/ontology.py` (new), `grudge/memory.py` (one import, two arguments in `_cognify`), `tests/test_ontology.py` (new), `judge.md` (bonus row)
+**Verified by:** `../.venv/bin/python tests/test_persistence.py` (full): Bram charges 2.0, cites the insult, the cousin tie and the doubling custom. Then `../.venv/bin/python tests/test_ontology.py --reuse` on that store: 9 characters, 7 events, 6 customs, 2 grudges, 2 families, 1 town; 41 of 70 entity edges named by the ontology; `mara -cousin_of-> bram`. Before this branch: 0 families, 0 grudges, 5 of 76.
+**Decisions:**
+- Cognee 1.6.13's ontology support only matches extracted entity types to class names after extraction. It never shows the file to the extractor and ignores property domain and range. So the file is also rendered into the prompt.
+- No custom DataPoint `graph_model`: that path skips the ontology resolver and does not copy the chunk's node sets onto entities, which per-character scoping needs.
+- No direct `told` or `holds_grudge_against` edge between two Characters. Every character's scope holds every Character node, so such an edge would leak an event. A grudge is a Grudge node: `holder -holds_grudge-> grudge -against-> target`, plus `caused_by` and `softened_by` to Events and `severity` in the node description.
+- `toldAbout` is now `heardAbout` (Character -> Event). Town customs are `Custom` nodes tied to the `Town` by `custom_of`.
+**Gotchas:**
+- The ontology's `rdfs:comment` texts are prompt text. Editing one changes extraction: rerun both tests after any change.
+- Edge names in the graph are the snake_case of the OWL names (`holdsGrudge` -> `holds_grudge`). Read them through `ontology.load(memory.ONTOLOGY)`, e.g. `.within("kin_of")` for the family ties, rather than listing them in code.
+- `ontology.instances(nodes, edges, vocabulary)` and `ontology.links(..., "Grudge")` take the graph engine's `get_graph_data()` output: use them for `/graph` and `/state` to colour nodes by class and list who holds a grudge against whom.
+- Cognee overwrites a node's description with the newest extraction. A Character named in a later event can end up described by its bare name; its trade and ties stay on the edges.
+- The insult now creates `maras grudge against the player`. `forget` and `improve` can target that node.
+- `tests/test_ontology.py` without `--reuse` wipes and reloads `.cognee_test` (billed). With `--reuse` it only reads the graph.
+**Open / blocked:** `ontology` is not merged. It touches `_cognify` in `memory.py`, which `core-next` may also edit. Read-time query grounding (`ONTOLOGY_FILE_PATH`) was left off: it pins class nodes as recall seeds and was not checked against per-character scoping.
+
 ## Phase 1 — Memory core (2026-12-15)
 **Done:** `grudge.remember(witness, event)` and `grudge.react(character, action) -> Decision`, backed by one Cognee dataset (`hollowbrook`). Gossip reaches family and friends through a graph recall; a grudge survives a process restart.
 **Files touched:** `grudge/memory.py`, `grudge/sdk.py`, `grudge/__init__.py`, `data/hollowbrook_ontology.owl`, `scripts/demo_cli.py`, `tests/test_persistence.py`
