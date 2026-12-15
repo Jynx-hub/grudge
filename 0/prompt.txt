@@ -1,0 +1,43 @@
+Read CLAUDE.md and web/README.md. You're upgrading ONLY the frontend in web/. Another session is building the Python backend, so do not create or edit anything outside web/. Keep everything the current web/ UI already does working (API client, mock mode with ?mock=1 or unreachable API, chat/action box, response card, memories used, memory log).
+
+Upgrade the town view to 3D with Three.js loaded via ES module import map from a CDN (no build step). Low-poly cozy medieval village at dusk: ground plane, 6 small houses/stalls (simple box+cone geometry, warm lit windows), each character as a large emoji billboard sprite above their stall with a floating price-multiplier tag and mood color ring (calm green, wary amber, hostile red, banned grey X). Slow orbit camera (OrbitControls) that smoothly flies to a character when selected. Gossip visualization IN the 3D scene: when a reaction cites memories, animate glowing particles travelling along an arc from the source character to the reacting character (e.g. Mara -> Bram), labelled with the relationship ('cousin'). Relationship labels and family ties must come from the graph data (GET /api/graph edges), never hard-coded. Keep the chat/action box, response card, memories-used list and memory log as crisp 2D HTML overlays on top of the canvas. Also keep a small 2D graph panel toggle (or use 3d-force-graph) for the full gossip graph. Must run at 60fps on a MacBook and stay readable on a projector, one screen with no scrolling at 1440x900. Mock mode still works and still shows MOCK clearly. Only edit files under web/. Update web/README.md if how to open it changes. Commit with a clear message noting the decision to use Three.js with a no-build import map and why (no bundler, ship fast). Stop after that.
+
+---
+
+<task-notification>
+<task-id>ber0p1nc5</task-id>
+<tool-use-id>toolu_01LiN54K2vVmgq6gbXsekGJG</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-ui/80dd7b03-16ae-449e-92d3-ab4f754c0736/tasks/ber0p1nc5.output</output-file>
+<status>failed</status>
+<summary>Background command "Start a headless Chrome with a throwaway profile for testing" failed with exit code 144</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b2qs0rybd</task-id>
+<tool-use-id>toolu_012tydWt1U7FqLHzwUfKwFJz</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-ui/80dd7b03-16ae-449e-92d3-ab4f754c0736/tasks/b2qs0rybd.output</output-file>
+<status>failed</status>
+<summary>Background command "Serve web/ on a local test port" failed with exit code 144</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bo4gjni05</task-id>
+<tool-use-id>toolu_012h7PUwiTq6p71sbxPMwfEM</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-ui/80dd7b03-16ae-449e-92d3-ab4f754c0736/tasks/bo4gjni05.output</output-file>
+<status>failed</status>
+<summary>Background command "Serve the bad-hash copy on a local test port" failed with exit code 144</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b31l258fr</task-id>
+<tool-use-id>toolu_01Bc9HkMzUdS87kG3mhJbG7Z</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-ui/80dd7b03-16ae-449e-92d3-ab4f754c0736/tasks/b31l258fr.output</output-file>
+<status>failed</status>
+<summary>Background command "Run the stub backend on a local test port" failed with exit code 144</summary>
+</task-notification>
