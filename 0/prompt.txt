@@ -1,0 +1,10 @@
+Work in this repo worktree (~/hackathons/agentic-ai-hackathon-2.0/grudge-merge, branch main, currently 9bc51f3). Do NOT touch ../grudge, ../grudge-mcp or ../grudge-IndieDev. Do not push.
+
+1. Merge the mcp branch (7c5617d, already on origin/mcp) into main with a real merge commit: git merge --no-ff mcp -m "Merge mcp into main". If there are conflicts (README.md is the likely one), keep both sides' content.
+2. Aldous citation: the current decision checkpoint is 01M9XRD20RT84STP6ZDRRKS62H, and data/ holds only data/REDACTED.md. Make sure ask_aldous, both through the MCP tool ask_aldous (grudge/mcp_server.py) and through POST /api/aldous, cites 01M9XRD20RT84STP6ZDRRKS62H and not the old 01M9XM27TYCTW1GG7N7MKY78JA. The demo store .cognee_store still holds the OLD chronicle entry next to the current one. Fix that so the demo store's chronicle dataset holds only the current entry: for example, make the chronicle load replace stale chronicle entries, or rebuild the chronicle dataset in .cognee_store only (do not wipe the town memory in .cognee_store; do not touch any running server). Check how the MCP server picks its store (environment variable GRUDGE_STORE or default) and fix the MCP store too if it is stale. Never hard-code the checkpoint ID in grudge/*.py or server.py; it must come from the chronicle in Cognee.
+3. Add or extend a test asserting that ask_aldous through MCP cites 01M9XRD20RT84STP6ZDRRKS62H (for example in tests/test_mcp.py). Use a store separate from the demo store for tests, and do not use port 8000 (a demo server may use it); pick another port if a server is started.
+4. Run tests/test_mcp.py (with --reuse if its store is loaded) and fix failures. If quick, also verify remember_event once through MCP.
+5. Commit any code or test changes with a clear message.
+6. As your very last step, after committing, run: touch ../.done-mcp-merge
+
+Print git log --oneline -4 and git status --short at the end.
