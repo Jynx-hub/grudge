@@ -1,0 +1,34 @@
+for this the response from the NPC that we sent take to long, I want to reduce the latnecy for it
+
+---
+
+<task-notification>
+<task-id>a8faab6b88955ed12</task-id>
+<tool-use-id>toolu_01J3k5U25oVxoPzQK56yWRdU</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-FasterResponse/747ada0b-10e1-44eb-8d37-9224d1893f3f/tasks/a8faab6b88955ed12.output</output-file>
+<status>completed</status>
+<summary>Agent "/code-review low" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>grudge/memory.py:491 — important — `_recall_text` still keeps only results with a `.text` attribute, but `recall_for` now always passes `only_context=True`; if Cognee returns context as plain strings or dicts in that mode, every recall joins to `""` and every character treats the player as a stranger (grudges silently vanish). Fix: check the shape `cognee.recall(..., only_context=True)` actually returns (not verified here) and extract the context text accordingly, e.g. fall back to `str(r)` or the context key.
+
+server.py:201 — important — the recall is now submitted before `_intent`, but `_ask` only captures `game = _game` afterwards; a reset that lands while `_intent` is sorting the words leaves a pre-reset recall feeding a decision that passes the `game == _game` check and is stored in `_decisions` for the new game. Fix: capture `_game` in `_perform` before `_recalls.submit` and pass it to `_ask` (or drop the future when the game has changed).</result>
+<usage><subagent_tokens>88103</subagent_tokens><tool_uses>5</tool_uses><duration_ms>40090</duration_ms></usage>
+</task-notification>
+
+---
+
+what do u need for this
+
+---
+
+<task-notification>
+<task-id>b1x0x3xqt</task-id>
+<tool-use-id>toolu_01159ccmoPAAQWKcDwBxdTvB</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-FasterResponse/747ada0b-10e1-44eb-8d37-9224d1893f3f/tasks/b1x0x3xqt.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the approved full test suite once on its own test store" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+commit these changes and merge to main

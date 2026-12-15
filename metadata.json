@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XYVCYBB5CXE190DB9D1CAW",
+  "strategy": "manual-commit",
+  "branch": "FasterResponse",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "CLAUDE.md",
+    "grudge/__init__.py",
+    "grudge/memory.py",
+    "grudge/sdk.py",
+    "judge.md",
+    "server.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 96,
+    "cache_creation_tokens": 219934,
+    "cache_read_tokens": 8739246,
+    "output_tokens": 59607,
+    "api_call_count": 47,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 87178,
+      "cache_read_tokens": 438097,
+      "output_tokens": 3621,
+      "api_call_count": 7
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 6,
+      "credentialed_uri": 0,
+      "entropy": 4,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
