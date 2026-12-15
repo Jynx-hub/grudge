@@ -36,4 +36,17 @@
 - `tests/test_dev_api.py` is a script (pytest is not installed in `../.venv`) and is not in `tests/run_all.py`, which is the billed runner.
 **Open / blocked:**
 - Not pushed, not merged into `main`. Steven to decide whether it goes into the submission.
+- The restyle below is uncommitted.
+
+## Phase 1, restyle — plain console "F" (2026-12-15)
+**Done:** The page was restyled after direction F on the design canvas (https://claude.ai/artifact/8S24uUASoigRsn1fx3bkYV, artboards "F · Plain console"), which Steven picked after rejecting rounds A–E as looking AI-generated. Light, system font, sidebar navigation in place of the top tabs. *Tune*: one row per knob (label, slider, value), temperament in a folded list of selects, a preview card with one summary sentence, a DOM graph of the cast and a results table, and the rules shown as a line diff of "Gossip rules" (what the game runs on against what the tuning would publish). *Inspect*: character list on the left, then "can recall" and "does not know" as two tables. Emoji are gone: each character has a portrait mockup in `web/cast/<name>.svg`, with their initial as the fallback.
+**Files touched:** `web/dev.html`, `web/dev.css` (rewritten), `web/dev.js` (rendering only; the API calls, save queue, tie reading and projection arithmetic are unchanged), new `web/cast/*.svg`, `web/README.md`.
+**Verified by:** headless Chrome on a static server, `/dev.html?mock=1`: a scripted click-through of all four tabs (preset, slider, temperament, tie checkbox, dry-run publish, a second character in Inspect, the HTTP snippet, the Saltmarsh preview) with no console errors or exceptions, plus screenshots at 1440 and 390 px wide. **Not verified:** against the real server or a loaded store.
+**Decisions:**
+- The preview graph is drawn in the DOM from `S.ties` (the cast around an ellipse), no longer on the canvas from `graph.js`. `graph.js` is still loaded for `prettifyLabel` and `kindOfNode`. Family nodes are no longer drawn; a tie found through a family node is still a line.
+- Positions are set through `element.style`, because the page's CSP (`style-src 'self'`) blocks style attributes.
+- Portraits are looked up by name only and carry no behaviour. A previewed world (Your world tab) asks for no art, so it never 404s.
+**Gotchas:**
+- The rules diff is honest about Phase 2's open problem: publishing replaces the whole section, so the lore's own lines (the amnesia potion sentence) show as removed.
+- In mock mode every rule line carries the `MOCK ·` prefix, so the diff reads `+8 −2` even on the Normal preset.
 - Live check on a loaded store (see "Not verified").

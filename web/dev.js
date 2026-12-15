@@ -26,11 +26,9 @@
     presets: {},
     rules: "",
     currentRules: "",
-    shownRules: null, // the rule lines on screen, to mark what a knob just changed
     ties: [], // [{a, b, label, path}] between cast members, read from the graph
-    nodeOf: new Map(), // cast name -> graph node id
-    shownNodes: new Set(), // graph node ids the projection draws: the cast and their families
-    graphView: null,
+    spots: new Map(), // cast name -> {x, y}: where the dev left each node in the preview graph
+    graphParts: { nodes: new Map(), links: [] }, // the preview graph's elements, for moving without a redraw
     saveTimer: null,
     saving: false,
     saveAgain: false, // a knob moved while a save was in flight
@@ -76,6 +74,21 @@
     box.textContent = message;
     box.hidden = !message;
   }
+
+  // A character's portrait: the art file the game ships for them (cast/<name>.svg),
+  // over their initial, which is what shows when a world has no art yet.
+  function avatar(person, large, art = true) {
+    const box = el("span", { class: large ? "avatar avatar-large" : "avatar", text: person.name.slice(0, 1), "aria-hidden": "true" });
+    const slug = person.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!art || !slug) return box;
+    const img = el("img", { alt: "", loading: "lazy" });
+    img.addEventListener("error", () => img.remove());
+    img.src = `cast/${slug}.svg`;
+    box.append(img);
+    return box;
+  }
+
+  const personCell = (person) => el("span", { class: "person" }, avatar(person), el("span", { text: person.name }));
 
   // ───────── the knobs ─────────
 
@@ -148,7 +161,10 @@
         })
       )
     );
-    $("difficulty-note").textContent = current === "custom" ? "Custom" : "";
+    $("difficulty-note").textContent =
+      current === "custom"
+        ? "Custom. You moved a setting; pick a preset to go back to it."
+        : "One switch sets everything below. Move any setting and it becomes Custom.";
   }
 
   function applyPreset(name) {
@@ -167,7 +183,8 @@
         S.tuning[group][knob.key] = box.checked;
         tuningChanged();
       });
-      return el("div", { class: "knob knob-toggle" }, box, el("label", { htmlFor: id, text: knob.label }), el("span", { class: "knob-note", text: knob.note }));
+      const label = el("label", { htmlFor: id }, el("span", { text: knob.label }), el("span", { class: "knob-note", text: knob.note }));
+      return el("div", { class: "knob knob-toggle" }, label, box);
     }
     const output = el("output", { htmlFor: id, text: knob.show(value) });
     const range = el("input", { type: "range", id, min: knob.min, max: knob.max, step: knob.step });
@@ -177,39 +194,37 @@
       output.textContent = knob.show(Number(range.value));
       tuningChanged();
     });
-    return el("div", { class: "knob" }, el("label", { htmlFor: id, text: knob.label }), output, range);
+    return el("div", { class: "knob" }, el("label", { htmlFor: id, text: knob.label }), range, output);
   }
 
-  function temperamentRows() {
+  // Folded away until wanted: one row per character, each with its own lean.
+  function temperamentFold() {
     const leans = S.tuning.grudge.temperament;
-    return S.cast.map((person) => {
-      const lean = leans[person.name] || 0;
-      const row = el("div", { class: "lean", role: "group", "aria-label": `${person.name}'s temperament` });
-      row.append(
-        el("span", { class: "lean-name", text: `${person.emoji || ""} ${person.name}`.trim() }),
-        el(
-          "div",
-          { class: "segmented segmented-small" },
-          ...LEANS.map((option) =>
-            el("button", {
-              type: "button",
-              class: "seg",
-              text: option.label,
-              "aria-pressed": String(Math.sign(lean) === option.value),
-              onclick: () => {
-                if (option.value === 0) delete leans[person.name];
-                else leans[person.name] = option.value;
-                for (const button of row.querySelectorAll(".seg")) {
-                  button.setAttribute("aria-pressed", String(button.textContent === option.label));
-                }
-                tuningChanged();
-              },
-            })
-          )
-        )
+    const note = el("span", { class: "fold-note" });
+    const count = () => {
+      const moved = S.cast.filter((person) => leans[person.name]).length;
+      note.textContent = moved ? `${moved} changed` : "All like most";
+    };
+    count();
+    const rows = S.cast.map((person) => {
+      const id = `lean-${person.name.replace(/[^A-Za-z0-9]/g, "-")}`;
+      const pick = el(
+        "select",
+        { id, "aria-label": `${person.name}'s temperament` },
+        ...LEANS.map((option) => el("option", { value: String(option.value), text: option.label }))
       );
-      return row;
+      pick.value = String(Math.sign(leans[person.name] || 0));
+      pick.addEventListener("change", () => {
+        if (pick.value === "0") delete leans[person.name];
+        else leans[person.name] = Number(pick.value);
+        count();
+        tuningChanged();
+      });
+      return el("div", { class: "lean" }, personCell(person), pick);
     });
+    const fold = el("details", { class: "fold" }, el("summary", null, "Temperament, per character ", note), ...rows);
+    fold.open = S.cast.some((person) => leans[person.name]);
+    return fold;
   }
 
   function tieBoxes() {
@@ -242,10 +257,10 @@
   function renderKnobs() {
     $("knobs").replaceChildren(
       ...GROUPS.map(({ group, title, hint, knobs }) => {
-        const panel = el("section", { class: "panel" }, el("h2", { text: title }), el("p", { class: "hint", text: hint }));
+        const panel = el("section", { class: "group group-knobs" }, el("h2", { text: title }), el("p", { class: "hint", text: hint }));
         panel.append(...knobs.map((knob) => slider(group, knob)));
-        if (group === "grudge") panel.append(el("h3", { text: "Temperament, per character" }), ...temperamentRows());
-        if (group === "gossip") panel.append(el("h3", { text: "Ties that carry gossip" }), ...tieBoxes());
+        if (group === "grudge") panel.append(temperamentFold());
+        if (group === "gossip") panel.append(el("div", { class: "ties-block" }, el("span", { text: "Ties that carry gossip" }), ...tieBoxes()));
         return panel;
       })
     );
@@ -294,23 +309,58 @@
     state.classList.toggle("is-error", Boolean(failed));
   }
 
+  // A line diff (longest common subsequence) of two short lists of rules.
+  function diffLines(before, after) {
+    const common = Array.from({ length: before.length + 1 }, () => new Array(after.length + 1).fill(0));
+    for (let i = before.length - 1; i >= 0; i--) {
+      for (let j = after.length - 1; j >= 0; j--) {
+        common[i][j] = before[i] === after[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
+      }
+    }
+    const lines = [];
+    let i = 0;
+    let j = 0;
+    while (i < before.length || j < after.length) {
+      if (i < before.length && j < after.length && before[i] === after[j]) {
+        lines.push({ kind: "same", text: before[i] });
+        i++;
+        j++;
+      } else if (i < before.length && (j >= after.length || common[i + 1][j] >= common[i][j + 1])) {
+        lines.push({ kind: "removed", text: before[i++] });
+      } else {
+        lines.push({ kind: "added", text: after[j++] });
+      }
+    }
+    return lines;
+  }
+
+  const DIFF_SIGN = { same: "", removed: "−", added: "+" };
+  const DIFF_SPOKEN = { same: "", removed: "Removed: ", added: "Added: " };
+
+  // What the game runs on against what the tuning would publish, as a diff of the lore section.
   function renderRules() {
-    const next = bullets(S.rules);
-    const before = S.shownRules;
-    $("rules-current").replaceChildren(...bullets(S.currentRules).map((line) => el("li", { text: line })));
-    $("rules-next").replaceChildren(
-      ...next.map((line) => el("li", { text: line, class: before && !before.includes(line) ? "is-fresh" : "" }))
+    const lines = diffLines(bullets(S.currentRules), bullets(S.rules));
+    $("rules-diff").replaceChildren(
+      ...lines.map((line) =>
+        el(
+          "li",
+          { class: `is-${line.kind}` },
+          el("span", { class: "sign", text: DIFF_SIGN[line.kind], "aria-hidden": "true" }),
+          el("span", null, el("span", { class: "visually-hidden", text: DIFF_SPOKEN[line.kind] }), `- ${line.text}`)
+        )
+      )
     );
-    S.shownRules = next;
-    $("rules-note").textContent = `${plural(next.length, "rule")} · not published`;
+    const added = lines.filter((line) => line.kind === "added").length;
+    const removed = lines.filter((line) => line.kind === "removed").length;
+    $("rules-note").textContent = added || removed ? `+${added} −${removed} · not published` : "No changes";
     if (!$("publish-note").hidden) describePublish();
   }
 
   function describePublish() {
     $("publish-note").textContent =
-      `Dry run. Publishing would replace the "Gossip rules" section of the lore with these ${plural(bullets(S.rules).length, "rule")} ` +
+      `Dry run. Publishing would replace the "Gossip rules" section of the lore with the ${plural(bullets(S.rules).length, "rule")} above ` +
       "in the town's Cognee dataset (node set town_lore) and rebuild the graph, a metered cognify. " +
-      "This build stops before that step: your tuning is saved, and the game keeps running on the rules on the left.";
+      "This build stops before that step: your tuning is saved, and the game keeps running on the rules already in the graph.";
   }
 
   // ───────── projection ─────────
@@ -356,8 +406,6 @@
       }
     }
     S.ties = ties;
-    S.nodeOf = new Map([...who].map(([id, name]) => [name, id]));
-    S.shownNodes = new Set([...who.keys(), ...families]);
   }
 
   // Breadth-first along the ties the tuning lets gossip use: name -> {hop, via, tie}.
@@ -410,25 +458,43 @@
         lean: grudge.temperament[person.name] || 0,
       };
     });
+    drawGraph(outcomes);
     outcomes.sort((x, y) => (x.hit ? x.hit.hop : 99) - (y.hit ? y.hit.hop : 99));
 
-    $("proj-list").replaceChildren(
+    $("proj-rows").replaceChildren(
       ...outcomes.map((outcome) => {
         const { person, hit } = outcome;
-        let how = "never hears of it";
-        if (hit && hit.hop === 0) how = `witnesses it · holds on to it ${often(outcome.chance)}`;
-        else if (hit) how = `hears it from ${hit.via} (${pretty(hit.tie.label)}) · ${often(outcome.chance)}`;
-        const verdict = outcome.refuses ? "refuses" : `×${num(outcome.price)}`;
+        let how = "Never hears of it";
+        if (hit && hit.hop === 0) how = "Was there";
+        else if (hit) how = `Told by ${hit.via} (${pretty(hit.tie.label)})`;
         const lean = outcome.lean > 0 ? " · hits harder" : outcome.lean < 0 ? " · milder" : "";
         return el(
-          "li",
-          { class: `proj-row mood-${moodOf(outcome)}${hit ? "" : " is-out"}` },
-          el("span", { class: "proj-who", text: `${person.emoji || ""} ${person.name}`.trim() }),
-          el("span", { class: "proj-how", text: how + (outcome.price > 1 || outcome.refuses ? lean : "") }),
-          el("strong", { class: "proj-verdict", text: verdict })
+          "tr",
+          { class: `mood-${moodOf(outcome)}${hit ? "" : " is-out"}` },
+          el("th", { scope: "row" }, personCell(person)),
+          el("td", { text: how }),
+          el("td", { class: "num", text: hit ? often(outcome.chance) : "never" }),
+          el("td", null, el("span", { class: "verdict", text: verdictOf(outcome) + (outcome.price > 1 || outcome.refuses ? lean : "") }))
         );
       })
     );
+
+    const listed = (group) => {
+      const names = group.map((outcome) => outcome.person.name);
+      return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+    };
+    const refusers = outcomes.filter((outcome) => outcome.refuses);
+    const raisers = outcomes.filter((outcome) => !outcome.refuses && outcome.price > 1);
+    const parts = [];
+    if (refusers.length) parts.push(`${listed(refusers)} ${refusers.length === 1 ? "refuses" : "refuse"} to sell`);
+    if (raisers.length) parts.push(`${listed(raisers)} ${raisers.length === 1 ? "charges" : "charge"} ${num(grudge.price_markup)}×`);
+    const rest = outcomes.length - refusers.length - raisers.length;
+    let summary = "Nobody changes how they treat the player.";
+    if (parts.length) {
+      summary = `${parts.join("; ")}. `;
+      summary += rest ? `The other ${rest} ${rest === 1 ? "stays" : "stay"} at the normal price.` : "Nobody is left at the normal price.";
+    }
+    $("proj-summary").textContent = summary;
 
     const reached = outcomes.filter((outcome) => outcome.hit && outcome.hit.hop > 0).length;
     let note = `Word reaches ${reached} of the other ${S.cast.length - 1} characters.`;
@@ -438,25 +504,182 @@
     } else if (!gossip.carried_by.length) note += " No ties are picked, so the projection follows every tie in the graph.";
     if (offences > smarts.memory_depth) note += ` Only the last ${smarts.memory_depth} of the ${offences} offences are weighed.`;
     $("proj-note").textContent = note;
+  }
 
-    // The same graph the game draws, cut down to the cast and their families, lit along the reach.
-    const lit = [];
-    for (const outcome of outcomes) {
-      if (!outcome.hit) continue;
-      const path = outcome.hit.tie ? outcome.hit.tie.path : [S.nodeOf.get(outcome.person.name)];
-      for (const id of path) if (id && !lit.includes(id)) lit.push(id);
+  const verdictOf = (outcome) =>
+    outcome.refuses ? "Refuses to sell" : outcome.price > 1 ? `${num(outcome.price)}× price` : "Normal price";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const GRAPH = { height: 300, nodeWidth: 132, nodeHeight: 46, step: 12 };
+  const LAYOUT_KEY = "grudge.dev.graph-layout";
+
+  // Where each character sits, as shares of the room a node has to move in
+  // (0 to 1 each way), so a layout the dev dragged into place survives a redraw,
+  // a resize and a reload.
+  function loadSpots() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(LAYOUT_KEY) || "{}");
+      return new Map(
+        Object.entries(saved).filter(([, spot]) => spot && Number.isFinite(spot.x) && Number.isFinite(spot.y))
+      );
+    } catch (err) {
+      return new Map();
     }
-    const moods = new Map(outcomes.map((outcome) => [outcome.person.name, moodOf(outcome)]));
-    S.graphView.setData(
-      {
-        nodes: (S.graph.nodes || []).filter((node) => S.shownNodes.has(String(node.id))),
-        edges: (S.graph.edges || []).filter(
-          (edge) => S.shownNodes.has(String(edge.source)) && S.shownNodes.has(String(edge.target))
-        ),
-        highlight: lit.length > 1 ? lit : [],
-      },
-      S.cast.map((person) => ({ ...person, mood: moods.get(person.name) }))
+  }
+
+  function saveSpots() {
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(Object.fromEntries(S.spots)));
+    } catch (err) {
+      // No storage (a private window): the layout lasts until the page is reloaded.
+    }
+  }
+
+  // The starting layout: the cast evenly around an ellipse.
+  function defaultSpot(index, count) {
+    const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
+    return { x: 0.5 + Math.cos(angle) / 2, y: 0.5 + Math.sin(angle) / 2 };
+  }
+
+  function resetSpots() {
+    S.spots = new Map(S.cast.map((person, index) => [person.name, defaultSpot(index, S.cast.length)]));
+    try {
+      window.localStorage.removeItem(LAYOUT_KEY);
+    } catch (err) {
+      // Nothing was stored.
+    }
+    $("graph-reset").hidden = true;
+    layoutGraph();
+  }
+
+  // Puts every node, line and label where S.spots says, without rebuilding them:
+  // a rebuild in the middle of a drag would drop the node being dragged.
+  // Positions go through the style object, which the page's CSP allows where a
+  // style attribute is not.
+  function layoutGraph() {
+    const width = $("proj-graph").clientWidth;
+    if (!width) return; // the Tune tab is hidden; it is laid out again when shown
+    const centre = (name) => {
+      const spot = S.spots.get(name);
+      return {
+        x: GRAPH.nodeWidth / 2 + spot.x * (width - GRAPH.nodeWidth),
+        y: GRAPH.nodeHeight / 2 + spot.y * (GRAPH.height - GRAPH.nodeHeight),
+      };
+    };
+    for (const [name, node] of S.graphParts.nodes) {
+      const at = centre(name);
+      node.style.left = `${at.x - GRAPH.nodeWidth / 2}px`;
+      node.style.top = `${at.y - GRAPH.nodeHeight / 2}px`;
+    }
+    for (const { line, label, a, b } of S.graphParts.links) {
+      const from = centre(a);
+      const to = centre(b);
+      line.setAttribute("x1", from.x);
+      line.setAttribute("y1", from.y);
+      line.setAttribute("x2", to.x);
+      line.setAttribute("y2", to.y);
+      label.style.left = `${(from.x + to.x) / 2}px`;
+      label.style.top = `${(from.y + to.y) / 2}px`;
+    }
+  }
+
+  function moveSpot(name, x, y) {
+    const clamp = (value) => Math.min(1, Math.max(0, value));
+    S.spots.set(name, { x: clamp(x), y: clamp(y) });
+    $("graph-reset").hidden = false;
+    layoutGraph();
+  }
+
+  // Drag a node with the pointer, or nudge it with the arrow keys.
+  function makeDraggable(node, name) {
+    const room = () => ({
+      x: $("proj-graph").clientWidth - GRAPH.nodeWidth,
+      y: GRAPH.height - GRAPH.nodeHeight,
+    });
+    let grab = null;
+    node.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      const box = node.getBoundingClientRect();
+      grab = { dx: ev.clientX - box.left, dy: ev.clientY - box.top };
+      node.setPointerCapture(ev.pointerId);
+      node.classList.add("is-dragging");
+    });
+    node.addEventListener("pointermove", (ev) => {
+      if (!grab) return;
+      const stage = $("proj-graph").getBoundingClientRect();
+      moveSpot(name, (ev.clientX - stage.left - grab.dx) / room().x, (ev.clientY - stage.top - grab.dy) / room().y);
+    });
+    const drop = () => {
+      if (!grab) return;
+      grab = null;
+      node.classList.remove("is-dragging");
+      saveSpots();
+    };
+    node.addEventListener("pointerup", drop);
+    node.addEventListener("pointercancel", drop);
+    node.addEventListener("keydown", (ev) => {
+      const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+      if (!move) return;
+      ev.preventDefault();
+      const spot = S.spots.get(name);
+      moveSpot(name, spot.x + (move[0] * GRAPH.step) / room().x, spot.y + (move[1] * GRAPH.step) / room().y);
+      saveSpots();
+    });
+  }
+
+  // The cast joined by the ties read from the graph, lit along the path the
+  // insult travels. Each character starts on an ellipse and can be dragged.
+  function drawGraph(outcomes) {
+    const carried = S.tuning.gossip.carried_by;
+    S.cast.forEach((person, index) => {
+      if (!S.spots.has(person.name)) S.spots.set(person.name, defaultSpot(index, S.cast.length));
+    });
+
+    // One line per pair of characters; a pair with several ties shows the one word travelled on.
+    const pairs = new Map();
+    for (const tie of S.ties) {
+      if (!S.spots.has(tie.a) || !S.spots.has(tie.b)) continue;
+      const key = [tie.a, tie.b].sort().join("|");
+      const lit = outcomes.some((outcome) => outcome.hit && outcome.hit.tie === tie);
+      const known = pairs.get(key);
+      if (!known || (lit && !known.lit)) pairs.set(key, { tie, lit, off: carried.length > 0 && !carried.includes(tie.label) });
+    }
+
+    const lines = document.createElementNS(SVG_NS, "svg");
+    lines.setAttribute("aria-hidden", "true");
+    const links = [];
+    for (const { tie, lit, off } of pairs.values()) {
+      const line = document.createElementNS(SVG_NS, "line");
+      if (lit) line.setAttribute("class", "is-lit");
+      else if (off) line.setAttribute("class", "is-off");
+      lines.append(line);
+      links.push({ line, label: el("span", { class: "graph-label", text: pretty(tie.label) }), a: tie.a, b: tie.b });
+    }
+
+    const nodes = new Map(
+      outcomes.map((outcome) => {
+        const { person } = outcome;
+        const affected = outcome.refuses || outcome.price > 1;
+        const state = affected ? (outcome.refuses ? "Refuses" : verdictOf(outcome)) : person.role;
+        const node = el(
+          "div",
+          {
+            class: `graph-node mood-${moodOf(outcome)}`,
+            tabIndex: 0,
+            role: "group",
+            "aria-label": `${person.name}, ${state}. Drag, or use the arrow keys, to move.`,
+          },
+          avatar(person),
+          el("span", null, el("b", { text: person.name }), el("small", { text: state }))
+        );
+        makeDraggable(node, person.name);
+        return [person.name, node];
+      })
     );
+
+    S.graphParts = { nodes, links };
+    $("proj-graph").replaceChildren(lines, ...links.map((link) => link.label), ...nodes.values());
+    layoutGraph();
   }
 
   // ───────── inspect ─────────
@@ -464,25 +687,44 @@
   function renderInspectCast() {
     $("inspect-cast").replaceChildren(
       ...S.cast.map((person) =>
-        el("button", {
-          type: "button",
-          class: "chip",
-          text: `${person.emoji || ""} ${person.name}`.trim(),
-          "aria-pressed": String(person.name === S.inspected),
-          onclick: () => inspect(person.name),
-        })
+        el(
+          "button",
+          {
+            type: "button",
+            class: "cast-pick",
+            "aria-pressed": String(person.name === S.inspected),
+            onclick: () => inspect(person.name),
+          },
+          avatar(person),
+          el("span", null, el("b", { text: person.name }), el("small", { text: person.role || "" }))
+        )
       )
     );
   }
 
-  function memoryItems(entries, meta, empty) {
-    if (!entries.length) return [el("li", { class: "memory-empty", text: empty })];
-    return entries.map((entry) =>
-      el("li", null, el("p", { text: entry.text }), el("span", { class: "memory-meta", text: meta(entry) }))
-    );
+  // One table of memories: when, what happened, and a third column the caller words.
+  function memoryRows(entries, how) {
+    return entries.map((entry) => {
+      const [main, detail] = how(entry);
+      return el(
+        "tr",
+        null,
+        el("td", { class: "when", text: entry.at }),
+        el("td", { text: entry.text }),
+        el("td", { class: "how" }, el("b", { text: main }), detail ? el("small", { text: detail }) : null)
+      );
+    });
+  }
+
+  function fillMemories(prefix, rows, empty) {
+    $(`${prefix}-rows`).replaceChildren(...rows);
+    $(`${prefix}-wrap`).hidden = !rows.length;
+    $(`${prefix}-empty`).hidden = rows.length > 0;
+    $(`${prefix}-empty`).textContent = empty;
   }
 
   const toldTo = (names) => (names && names.length ? `told ${names.join(", ")}` : "told nobody");
+  const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
   async function inspect(name) {
     S.inspected = name;
@@ -508,29 +750,37 @@
     status.hidden = total > 0;
     status.textContent = "The town remembers nothing about the player yet. Do something in the game, then come back.";
     $("inspect-body").hidden = false;
-    $("inspect-title").textContent = `${name} can recall ${known} of the ${plural(total, "thing")} the town remembers about the player`;
+    const person = S.cast.find((each) => each.name === name) || { name, role: "" };
+    const wares = (person.wares || []).map((ware) => ware.item).join(", ");
+    $("inspect-who").replaceChildren(
+      avatar(person, true),
+      el("div", null, el("h2", { text: name }), el("p", { text: [person.role, wares ? `sells ${wares}` : ""].filter(Boolean).join(" · ") }))
+    );
+    $("inspect-title").textContent = `${name} can recall ${known} of the ${plural(total, "thing")} the town remembers about the player.`;
     $("inspect-nodes").replaceChildren(
       ...[
         ["Nodes in the shared graph", scope.nodes.graph],
         ["Common lore, open to everyone", scope.nodes.lore],
         [`Only in ${name}'s scope`, scope.nodes.own],
-      ].flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: String(value) })])
+      ].map(([label, value]) => el("div", null, el("dt", { text: label }), el("dd", { text: String(value) })))
     );
-    $("count-witnessed").textContent = String(scope.witnessed.length);
-    $("count-heard").textContent = String(scope.heard.length);
-    $("count-missed").textContent = String(scope.missed.length);
-    $("list-witnessed").replaceChildren(
-      ...memoryItems(scope.witnessed, (entry) => `${entry.at} · ${toldTo(entry.told)}`, `${name} has seen nothing the player did.`)
+    $("known-title").textContent = `What ${name} can recall (${known})`;
+    fillMemories(
+      "known",
+      [
+        ...memoryRows(scope.witnessed, (entry) => ["Witnessed it", sentence(toldTo(entry.told))]),
+        ...memoryRows(scope.heard, (entry) => [`Told by ${entry.from}`, "Was not there"]),
+      ],
+      `Nothing yet. ${name} has only the town's lore to go on, so they treat the player like a stranger.`
     );
-    $("list-heard").replaceChildren(
-      ...memoryItems(scope.heard, (entry) => `${entry.at} · from ${entry.from}`, `Nobody has told ${name} anything.`)
-    );
-    $("list-missed").replaceChildren(
-      ...memoryItems(
-        scope.missed,
-        (entry) => `${entry.at} · ${entry.witness} saw it, ${toldTo(entry.told)}${entry.forgotten ? ` · ${name} forgot it` : ""}`,
-        `Nothing has passed ${name} by.`
-      )
+    $("missed-title").textContent = `What ${name} does not know (${scope.missed.length})`;
+    fillMemories(
+      "missed",
+      memoryRows(scope.missed, (entry) => [
+        `${entry.witness} saw it and ${toldTo(entry.told)}`,
+        entry.forgotten ? `${name} forgot it` : "",
+      ]),
+      `Nothing has passed ${name} by.`
     );
   }
 
@@ -738,7 +988,7 @@ ask_aldous(question)                // the Town Historian, on how the town was b
         el(
           "article",
           { class: "cast-card" },
-          el("span", { class: "cast-emoji", text: person.emoji || "·", "aria-hidden": "true" }),
+          avatar(person, false, false), // a previewed world ships no art yet
           el("h3", { text: person.name }),
           el("p", { class: "cast-role", text: person.role }),
           el("p", {
@@ -771,6 +1021,7 @@ ask_aldous(question)                // the Town Historian, on how the town was b
       tab.setAttribute("aria-selected", String(active));
       $(`view-${tab.dataset.tab}`).hidden = !active;
     }
+    if (name === "tune") layoutGraph(); // its width is only known while it is on screen
     if (name === "inspect" && !S.inspected && S.cast.length && S.dev) inspect(S.cast[0].name);
   }
 
@@ -810,6 +1061,8 @@ ask_aldous(question)                // the Town Historian, on how the town was b
     });
     $("proj-target").addEventListener("change", renderProjection);
     $("proj-count").addEventListener("change", renderProjection);
+    $("graph-reset").addEventListener("click", resetSpots);
+    window.addEventListener("resize", layoutGraph);
     $("btn-copy").addEventListener("click", copySnippet);
     $("btn-sample").addEventListener("click", loadSample);
     $("btn-preview").addEventListener("click", previewWorld);
@@ -823,11 +1076,11 @@ ask_aldous(question)                // the Town Historian, on how the town was b
       S.dev = Grudge.createDevMock();
       $("mock-banner").hidden = false;
       $("mock-reason").textContent = `${conn.reason}: fake responses, not Cognee`;
-      badge.textContent = "mock data";
+      badge.textContent = "Mock data";
       badge.className = "conn conn-mock";
     } else {
       S.dev = liveDev();
-      badge.textContent = conn.error ? "API error" : "live · Cognee";
+      badge.textContent = conn.error ? "API error" : "Live · Cognee";
       badge.className = conn.error ? "conn conn-error" : "conn conn-live";
     }
 
@@ -847,9 +1100,11 @@ ask_aldous(question)                // the Town Historian, on how the town was b
     S.rules = view.value.rules;
     S.currentRules = view.value.current_rules;
     readTies();
+    S.spots = loadSpots();
+    $("graph-reset").hidden = !S.cast.some((person) => S.spots.has(person.name));
 
     $("proj-target").replaceChildren(...S.cast.map((person) => el("option", { value: person.name, text: person.name })));
-    S.graphView = Grudge.createGraph($("proj-graph"), $("proj-tip"));
+    $("world-count").textContent = `Sample world, ${plural(S.cast.length, "character")}`;
     renderPresets();
     renderKnobs();
     renderRules();

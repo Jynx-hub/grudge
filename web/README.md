@@ -46,6 +46,7 @@ Mock mode is loud on purpose: a MOCK banner in the header, a MOCK tag over the 3
 | `mock.js` | Fake backend. Fetched only in mock mode. All mock data stays in this file. |
 | `dev.html`, `dev.js`, `dev.css` | The Dev Console, a second page at `/dev.html` (see below). It loads `api.js` and `graph.js` and shares nothing else with the game page. |
 | `dev-mock.js` | Fake `/api/dev/*` answers. Fetched only by the Dev Console in mock mode. |
+| `cast/<name>.svg` | Portrait mockups for the Dev Console, one per character, named after the character in lower case (`mara.svg`). A character with no file shows their initial instead. Art only: nothing about a character's behaviour is read from here. |
 | `samples/saltmarsh_lore.md` | A second sample world for the Dev Console's "Your world" tab. Never loaded into Cognee. |
 
 ## Dev Console
