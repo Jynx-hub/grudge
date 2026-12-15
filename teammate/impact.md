@@ -21,6 +21,29 @@
 | A text-heavy indie RPG | Disco Elysium: **about 1 million words**, hard to see without three playthroughs | https://www.dualshockers.com/disco-elysium-script-length-one-million-words/ |
 | The big-budget ceiling | Baldur's Gate 3: **2 million+ words** | https://gamingbolt.com/baldurs-gate-3-script-is-roughly-2-million-words-long-new-origin-character-revealed/amp |
 
+## Coverage of the task's checklist (`task.md`, task 2)
+
+### Hand-written dialogue in the big games it names
+| Game | Dialogue | Source |
+|---|---|---|
+| Skyrim | about **60,000 lines** | https://www.pcgamer.com/starfield-has-twice-as-much-dialog-as-skyrim |
+| Starfield | **250,000+ lines** (Todd Howard, Oct 2022) | https://purexbox.com/news/2022/10/todd-howard-starfield-has-over-250000-lines-of-dialogue |
+| Red Dead Redemption 2 | about **500,000 lines**, 1,200 actors, a story script of about 2,000 pages (Dan Houser, 2018) | https://www.gamesradar.com/red-dead-redemption-2-has-a-60-hour-story-500000-lines-of-dialogue |
+| Baldur's Gate 3 | **2 million+ words** and about **17,000 possible outcomes** | https://gamingbolt.com/baldurs-gate-3-script-is-roughly-2-million-words-long-new-origin-character-revealed/amp · https://www.gamesradar.com/games/baldur-s-gate/after-baldurs-gate-3-player-painstakingly-calculates-how-much-spoken-dialogue-larian-included-in-its-d-and-d-rpg-director-admits-they-didnt-actually-know-themselves-which-i-think-was-for-the-better |
+
+### The labor behind it (writer and designer effort)
+There's **no sourced figure for writer-hours**, so we don't claim one. These are documented signs of the effort involved:
+- **Baldur's Gate 3:** a lead writer had to play through **18 times** to test every branch of a single story. https://80.lv/articles/baldur-s-gate-3-lead-writer-needed-to-play-it-18-times-to-test-every-branch-of-a-single-story
+- **Baldur's Gate 3:** the team was about **10 times** the size of the one behind its predecessor, spread across 7 studios, and spent **years** on story and characters. https://pcgamer.com/larians-baldurs-gate-3-team-is-10-times-bigger-than-when-it-made-divinity-original-sin · https://www.gamesradar.com/games/rpg/divinity-original-sins-story-was-done-in-three-days-or-something-but-the-baldurs-gate-3-team-now-spend-years-discussing-story-and-trying-to-develop-characters
+- **Disco Elysium:** the team wrote so much (about 1 million words) that it **broke their branching-dialogue software**. https://www.pcgamer.com/games/rpg/disco-elysium-had-so-much-text-it-broke-the-branching-narrative-software-we-were-writing-too-much
+
+### Indie team sizes
+Covered above: Hades' team of fewer than 20, 21% of developers solo, and more than half of indies at studios of 20 or fewer (GDC 2025).
+
+### How players react to NPCs that forget them (weak evidence; don't put a number on stage)
+- A small academic study of an LLM-driven game (28 players) found **players noticed and complained when NPCs forgot earlier statements**. Its sample is too small for a pitch statistic. https://arxiv.org/pdf/2404.17027
+- No credible large player survey turned up. Make this point qualitatively ("players notice when characters forget them") rather than with a percentage.
+
 ## How the argument works
 1. **Reactivity is what players love.** The best-known indie example, Hades, wrote thousands of lines whose only job is to react to what the player just did.
 2. **It costs a lot of writing.** Even a team of fewer than 20 needed 21,000 lines, and the sequel needed 30,000.
