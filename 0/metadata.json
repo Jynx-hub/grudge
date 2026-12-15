@@ -1,0 +1,77 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XNF24M4WJEJFDEW40ZREDZ",
+  "session_id": "10c24807-d7b4-4fa8-b8f5-f6bc0fafcd26",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T20:14:26.305445Z",
+  "branch": "memory-core",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "grudge/memory.py",
+    "grudge/sdk.py",
+    "scripts/demo_cli.py",
+    "tests/test_persistence.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "1ef2270f187e",
+  "checkpoint_transcript_start": 764,
+  "transcript_lines_at_start": 764,
+  "compact_transcript_start": 81,
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 48133,
+    "cache_read_tokens": 3601115,
+    "output_tokens": 30631,
+    "api_call_count": 15
+  },
+  "session_token_usage": {
+    "input_tokens": 106,
+    "cache_creation_tokens": 241051,
+    "cache_read_tokens": 9825656,
+    "output_tokens": 94886,
+    "api_call_count": 53
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-code-review-2026-12-15T20:01:40.97802Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "debc771409e8",
+      "timestamp": "2026-12-15T20:01:40.97802Z",
+      "native": {
+        "command": "/code-review"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/code-review",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 5
+  }
+}
