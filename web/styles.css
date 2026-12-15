@@ -1683,6 +1683,38 @@ body:not(.has-3d) .stage-hint {
   }
 }
 
+/* ---------- wanted level ---------- */
+.wanted {
+  display: inline-flex;
+  gap: 0.1rem;
+  font-size: 1.05rem;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.star {
+  color: var(--line);
+  transition: color 0.4s ease;
+}
+
+.star-on {
+  color: var(--gold);
+}
+
+.wanted.is-rising .star-on {
+  animation: star-flash 0.5s steps(2, jump-none) 4;
+}
+
+@keyframes star-flash {
+  50% { color: var(--ink-mute); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wanted.is-rising .star-on { animation: none; }
+}
+
 /* ---------- shop, purse, satchel ---------- */
 .purse {
   padding: 0.3rem 0.75rem;

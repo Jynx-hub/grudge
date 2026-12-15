@@ -2,7 +2,7 @@
 
     POST /api/act    {character, action} -> {decision, event_id}
     POST /api/buy    {character, item} -> {decision, sale, player}
-    GET  /api/state  -> {characters: [...], events: [...]}
+    GET  /api/state  -> {characters: [...], events: [...], player, wanted: {stars, holders}}
     GET  /api/graph  -> {nodes: [...], edges: [...], highlight: [...]}
     POST /api/reset
     POST /api/aldous {question} -> {answer, checkpoint_id, sources}
@@ -75,6 +75,23 @@ def _mood(decision: grudge.Decision | None) -> str:
     if decision.price_multiplier > 1.1:
         return "wary"
     return "calm"
+
+
+# Moods that mean a character holds something against the player.
+_GRUDGES = {"wary", "hostile", "banned"}
+MAX_STARS = 5
+
+
+def _wanted(cast: list[dict], decisions: dict[str, grudge.Decision]) -> dict:
+    """The player's wanted level: one star per character who holds a grudge, five at most.
+
+    There is no crime counter. Each holder is a character whose own latest
+    decision, a runtime Cognee recall, came out wary, hostile or banned, so the
+    stars climb only as far as the gossip has really spread through the graph,
+    and after a restart they come back as the cast is asked again.
+    """
+    holders = [p["name"] for p in cast if _mood(decisions.get(p["name"])) in _GRUDGES]
+    return {"stars": min(MAX_STARS, len(holders)), "holders": holders}
 
 
 def _track(text: str, witness: str | None = None, recorded: str | None = None) -> dict:
@@ -356,8 +373,9 @@ def buy(body: Buy) -> dict:
 def state() -> dict:
     with _lock:
         decisions, events = dict(_decisions), [dict(entry) for entry in _events]
+    cast = town.cast()
     characters = []
-    for person in town.cast():
+    for person in cast:
         decision = decisions.get(person["name"])
         characters.append(
             {
@@ -365,9 +383,17 @@ def state() -> dict:
                 # 1.0 is the base price itself: no decision has changed it yet.
                 "price_multiplier": decision.price_multiplier if decision else 1.0,
                 "mood": _mood(decision),
+                # What they last decided to say, and whether they refused: None before anyone asks.
+                "line": decision.line if decision else None,
+                "refuse": decision.refuse if decision else None,
             }
         )
-    return {"characters": characters, "events": events, "player": purse.state()}
+    return {
+        "characters": characters,
+        "events": events,
+        "player": purse.state(),
+        "wanted": _wanted(cast, decisions),
+    }
 
 
 _PLUMBING = {"is_a", "belongs_to_set", "contains", "is_part_of", "made_from"}
