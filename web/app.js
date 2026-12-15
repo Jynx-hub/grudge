@@ -34,6 +34,7 @@
     bootError: null,
     characters: [],
     events: [],
+    player: null, // {coins, satchel: [{item, count}]} from /api/state
     graph: { nodes: [], edges: [], highlight: [] },
     selected: null,
     talking: false, // the chat box is open: the player asked to talk and has not walked off since
@@ -156,7 +157,9 @@
           el(
             "span",
             { class: "chip-foot" },
-            el("span", { class: `chip-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
+            c.townsfolk
+              ? el("span", { class: "chip-price chip-folk", text: "townsfolk", title: c.role || "" })
+              : el("span", { class: `chip-price ${priceClass(m)}`, text: formatMultiplier(m), title: "current price multiplier" }),
             moodChip(c.mood)
           )
         )
@@ -171,7 +174,15 @@
     const rebuilt = town3d.setCast(
       S.characters.map((c) => {
         const m = multiplierOf(c.price_multiplier);
-        return { name: c.name, role: c.role, emoji: c.emoji, mood: c.mood, priceText: formatMultiplier(m), priceTone: priceClass(m) };
+        return {
+          name: c.name,
+          role: c.role,
+          emoji: c.emoji,
+          mood: c.mood,
+          townsfolk: Boolean(c.townsfolk),
+          priceText: c.townsfolk ? "" : formatMultiplier(m),
+          priceTone: c.townsfolk ? "" : priceClass(m),
+        };
       })
     );
     town3d.setSelected(S.selected);
@@ -217,6 +228,7 @@
     const quick = $("quick");
     quick.replaceChildren();
     for (const q of QUICK) {
+      if (q.id === "buy" && who && who.townsfolk) continue; // they keep no shop
       const target = q.target ? findCharacter(q.target) : who;
       quick.append(
         el(
@@ -234,6 +246,59 @@
         )
       );
     }
+    renderShop(who);
+    renderPurse();
+  }
+
+  // The keeper's shelf. The price shown is the base price times their last decided
+  // multiplier, an estimate: the real one is decided by a fresh recall when you buy.
+  function renderShop(who) {
+    const root = $("shop");
+    root.replaceChildren();
+    const wares = who && Array.isArray(who.wares) ? who.wares.filter((w) => w && Number.isFinite(Number(w.base_price))) : [];
+    root.hidden = !wares.length;
+    if (!wares.length) return;
+    const m = multiplierOf(who.price_multiplier);
+    root.append(el("p", { class: "shop-head" }, el("span", { class: "box-label", text: `${who.name}'s shelf` }), el("span", { class: "shop-note", text: "price is decided when you buy" })));
+    const list = el("ul", { class: "shop-list" });
+    for (const w of wares) {
+      const guess = Math.floor(Number(w.base_price) * m + 0.5);
+      list.append(
+        el(
+          "li",
+          { class: "shop-row" },
+          el("span", { class: "ware-name", text: String(w.item) }),
+          el("span", { class: `shop-price ${priceClass(m)}`, text: `~${guess}c` }),
+          el("button", {
+            type: "button",
+            class: "btn btn-quick shop-buy",
+            disabled: S.busy,
+            title: `Ask ${who.name} for one ${w.item}`,
+            text: "Buy",
+            onclick: () => buy(who.name, String(w.item)),
+          })
+        )
+      );
+    }
+    root.append(list);
+  }
+
+  // Coins in the top bar, and the satchel under the shelf.
+  function renderPurse() {
+    const pill = $("purse");
+    const p = S.player;
+    pill.hidden = !p;
+    if (!p) return;
+    const satchel = Array.isArray(p.satchel) ? p.satchel : [];
+    pill.textContent = `🪙 ${p.coins}`;
+    pill.title = satchel.length ? `Satchel: ${satchel.map((s) => `${s.item} ×${s.count}`).join(", ")}` : "Your satchel is empty";
+    const bag = $("satchel");
+    bag.replaceChildren(
+      el("span", { class: "box-label", text: "Satchel" }),
+      satchel.length
+        ? el("span", { class: "satchel-items", text: satchel.map((s) => `${s.item} ×${s.count}`).join(" · ") })
+        : el("span", { class: "satchel-empty", text: "empty" })
+    );
   }
 
   // ---------- response ----------
@@ -280,7 +345,30 @@
     return beat.node;
   }
 
+  function renderStanding(decision, who) {
+    const refused = Boolean(decision.refuse);
+    const box = el("div", { class: `price ${refused ? "is-refused" : ""}` });
+    box.append(el("span", { class: "box-label", text: "Standing" }));
+    if (refused) {
+      box.append(el("span", { class: "stamp", text: "Turned away" }), el("p", { class: "price-note", text: `${who.name} will not talk to you.` }));
+    } else {
+      box.append(el("p", { class: "price-formula" }, el("strong", { text: String(who.mood || "calm") })), el("p", { class: "price-note", text: `${who.name} keeps no shop, but remembers and talks.` }));
+    }
+    return box;
+  }
+
+  function renderReceipt(sale, who) {
+    const text =
+      sale.reason === "sold"
+        ? `Bought ${sale.item} for ${sale.price}c (base ${trimNumber(Number(sale.base_price))}c).`
+        : sale.reason === "short"
+          ? `${who.name} wants ${sale.price}c for the ${sale.item}. You can't afford it.`
+          : `${who.name} refused to sell you the ${sale.item}.`;
+    return el("p", { class: `receipt receipt-${sale.reason}` }, el("span", { class: "box-label", text: "Sale" }), text);
+  }
+
   function renderPrice(decision, who) {
+    if (who.townsfolk) return renderStanding(decision, who);
     const m = multiplierOf(decision.price_multiplier);
     const refused = Boolean(decision.refuse);
     const wares = Array.isArray(who.wares) ? who.wares.filter((w) => w && Number.isFinite(Number(w.base_price))) : [];
@@ -384,6 +472,7 @@
     const decision = turn.decision;
     root.append(
       el("blockquote", { class: "resp-line", text: String(decision.line || "…") }),
+      ...(turn.sale ? [renderReceipt(turn.sale, who)] : []), // DOM append would print a null
       el("div", { class: "resp-foot" }, renderPrice(decision, who), renderMemories(turn, who))
     );
   }
@@ -714,6 +803,7 @@
   function applyState(data) {
     S.characters = Array.isArray(data.characters) ? data.characters : [];
     S.events = Array.isArray(data.events) ? data.events : [];
+    S.player = data.player && typeof data.player === "object" ? data.player : null;
     if (!S.selected || !findCharacter(S.selected)) {
       S.selected = S.characters.length ? S.characters[0].name : null;
     }
@@ -725,7 +815,7 @@
     const eventsChanged = nextEventSig !== eventSig;
     eventSig = nextEventSig;
 
-    const nextStateSig = JSON.stringify(S.characters) + nextEventSig + S.selected;
+    const nextStateSig = JSON.stringify(S.characters) + JSON.stringify(S.player) + nextEventSig + S.selected;
     if (nextStateSig !== stateSig) {
       stateSig = nextStateSig;
       renderTown();
@@ -830,6 +920,39 @@
     await refresh({ graph: true });
     pollCount = 0;
     schedulePoll();
+  }
+
+  // One purchase off a keeper's shelf. The keeper decides at that moment, from a fresh recall,
+  // whether to sell and at what price; the server takes the coins.
+  async function buy(character, item) {
+    if (S.busy || !character || !item || !S.client.buy) return;
+    S.busy = true;
+    S.selected = character;
+    S.turn = { character, action: `I'd like to buy one ${item}.`, status: "thinking", startedAt: Date.now() };
+    renderTown();
+    renderAction();
+    renderResponse();
+    updateGossip();
+    if (town3d) {
+      town3d.say(null);
+      town3d.walkTo(character);
+    }
+    try {
+      const result = await S.client.buy(character, item);
+      const decision = result && result.decision;
+      if (!decision || typeof decision !== "object") throw new Error("The reply had no decision in it.");
+      S.turn = { ...S.turn, status: "done", decision, sale: result.sale || null };
+      if (result.player) S.player = result.player;
+      if (town3d && decision.line) town3d.say(character, String(decision.line));
+    } catch (err) {
+      S.turn = { ...S.turn, status: "error", error: err && err.message ? err.message : String(err) };
+    }
+    S.busy = false;
+    stateSig = "";
+    renderTown();
+    renderAction();
+    renderResponse();
+    await refresh({ graph: true });
   }
 
   async function resetTown() {

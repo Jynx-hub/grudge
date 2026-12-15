@@ -1,6 +1,7 @@
 """Grudge web API: Hollowbrook over HTTP, for the web UI.
 
     POST /api/act    {character, action} -> {decision, event_id}
+    POST /api/buy    {character, item} -> {decision, sale, player}
     GET  /api/state  -> {characters: [...], events: [...]}
     GET  /api/graph  -> {nodes: [...], edges: [...], highlight: [...]}
     POST /api/reset
@@ -33,7 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import grudge
-from grudge import memory, town
+from grudge import dev_api, memory, purse, town
 
 WEB = Path(__file__).resolve().parent / "web"
 # Asking every character once at startup shows each one's standing straight
@@ -286,6 +287,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Grudge", lifespan=lifespan)
+app.include_router(dev_api.router)  # the Dev Console's /api/dev routes; they read, the game is unchanged
 
 
 @app.post("/api/act")
@@ -300,6 +302,50 @@ def act(body: Act) -> dict:
             status_code=502, detail=f"{name}'s memory could not be reached ({type(error).__name__})."
         ) from error
     return {"decision": decision.model_dump(), "event_id": event_id}
+
+
+class Buy(BaseModel):
+    character: str = Field(min_length=1, max_length=60)
+    item: str = Field(min_length=1, max_length=80)
+
+
+@app.post("/api/buy")
+def buy(body: Buy) -> dict:
+    """Buy one thing off a keeper's shelf, at the price their memory of the player sets right now.
+
+    The item and its base price come from the lore's price list. Whether the keeper
+    sells, and at what multiple of that price, is a runtime recall (grudge.react),
+    the same as any other reaction. The coins and the satchel are kept by grudge.purse.
+    """
+    name = _character(body.character)
+    wanted = body.item.strip().lower()
+    wares = next(person["wares"] for person in town.cast() if person["name"] == name)
+    ware = next((w for w in wares if w["item"].lower() == wanted), None)
+    if ware is None:
+        raise HTTPException(status_code=404, detail=f"{name} does not sell that.")
+    item, base = ware["item"], ware["base_price"]
+    try:
+        decision = _ask(
+            name,
+            f"The player asks to buy one {item} from you. Your normal price for it is "
+            f"{base:g} coins. Say whether you will sell it to them.",
+        )
+    except Exception as error:  # noqa: BLE001  Cognee or the LLM failed: say so, without a stack trace
+        raise HTTPException(
+            status_code=502, detail=f"{name}'s memory could not be reached ({type(error).__name__})."
+        ) from error
+    # Whole coins, rounded half up, from the multiplier the recall decided.
+    price = int(base * decision.price_multiplier + 0.5)
+    if decision.refuse:
+        sold, reason, player = False, "refused", purse.state()
+    else:
+        sold, player = purse.spend(item, price)
+        reason = "sold" if sold else "short"
+    return {
+        "decision": decision.model_dump(),
+        "sale": {"item": item, "base_price": base, "price": price, "sold": sold, "reason": reason},
+        "player": player,
+    }
 
 
 @app.get("/api/state")
@@ -317,7 +363,7 @@ def state() -> dict:
                 "mood": _mood(decision),
             }
         )
-    return {"characters": characters, "events": events}
+    return {"characters": characters, "events": events, "player": purse.state()}
 
 
 _PLUMBING = {"is_a", "belongs_to_set", "contains", "is_part_of", "made_from"}
@@ -429,6 +475,7 @@ def reset() -> dict:
         _recorded.clear()
         _decisions.clear()
         _latest = None
+    purse.reset()  # a newcomer again: fresh coins, empty satchel
     return {"ok": True, "forgotten": forgotten}
 
 
@@ -459,5 +506,16 @@ async def aldous(body: Ask | None = None) -> dict:
     return reply.model_dump()
 
 
+class _RevalidatedFiles(StaticFiles):
+    """Serves the UI with Cache-Control: no-cache. Without it the browser guesses a cache
+    lifetime, keeps a stale api.js beside a fresh dev.js, and the page breaks with
+    "Grudge.request is not a function". The ETag keeps each revalidation a cheap 304."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if WEB.is_dir():  # the UI, when its branch is merged in. Mounted at /, so it stays last.
-    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+    app.mount("/", _RevalidatedFiles(directory=WEB, html=True), name="web")

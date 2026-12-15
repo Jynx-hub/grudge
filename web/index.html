@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.187.0/ 'sha256-nBzCjE2vLx3doVlOtjTxnYmpvZWTWUicEA8xxVOyS14='; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
   <title>Grudge · Hollowbrook</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="favicon-game.svg">
   <link rel="stylesheet" href="styles.css">
   <script type="importmap">
 {
@@ -42,6 +42,7 @@
     </div>
 
     <div class="topbar-actions">
+      <span id="purse" class="purse" hidden></span>
       <span id="conn" class="conn conn-wait">connecting…</span>
       <button id="btn-aldous" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="aldous-panel">📜 Ask Aldous</button>
       <button id="btn-graph" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="graph-panel">Gossip graph</button>
@@ -66,6 +67,8 @@
           </div>
         </form>
         <div id="quick" class="quick" aria-label="Quick actions"></div>
+        <div id="shop" class="shop" aria-label="Wares for sale" hidden></div>
+        <p id="satchel" class="satchel" aria-label="Your satchel"></p>
       </section>
     </div>
 

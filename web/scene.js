@@ -625,6 +625,150 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     return shop;
   }
 
+  // Someone who keeps no shop: they stand about the square and wander it. They carry their sign
+  // over their head and are talked to like any keeper, so the shop fields are all here, the
+  // ones that are points kept up to date with where they are (see stepShops).
+  function buildStroller(character, index, total) {
+    const rand = seeded(hashOf(key(character.name)));
+    const fig = buildFigure(rand);
+    const angle = Math.PI * (0.15 + (0.7 * (index + 0.5)) / Math.max(1, total)) + Math.PI / 2; // round the south of the well
+    const r = clamp(plaza * 0.62, 3.2, plaza - 1.5);
+    const home = new THREE.Vector3(Math.cos(angle) * r, 0, -Math.sin(angle) * r);
+    fig.group.position.copy(home);
+    const yaw = Math.atan2(-home.x, -home.z); // facing the well
+    fig.group.rotation.y = yaw;
+    town.add(fig.group);
+
+    const size = SPRITE_SIZE * 0.62;
+    const spriteY = 3.25;
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false })
+    );
+    sprite.scale.setScalar(size);
+    sprite.position.set(0, spriteY, 0);
+    fig.group.add(sprite);
+
+    const haloMat = new THREE.MeshBasicMaterial({ color: NEUTRAL, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false });
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.scale.setScalar(0.7);
+    halo.position.y = 0.07;
+    fig.group.add(halo);
+
+    const hit = new THREE.Mesh(box, hitMat);
+    hit.scale.set(1.4, spriteY + size, 1.4);
+    hit.position.y = (spriteY + size) / 2;
+    fig.group.add(hit);
+
+    const badge = document.createElement("canvas");
+    badge.width = badge.height = BADGE_PX;
+    const texture = new THREE.CanvasTexture(badge);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    sprite.material.map = texture;
+
+    const name = h("span", "tag-name");
+    const role = h("span", "tag-role");
+    const price = h("span", "tag-price");
+    const dots = h("span", "tag-dots");
+    dots.append(h("i"), h("i"), h("i"));
+    const plate = h("span", "tag-plate");
+    plate.append(name, role);
+    const tag = h("div", "tag tag-folk");
+    tag.append(dots, plate, price);
+    const sayWho = h("b", "say-who");
+    const sayText = h("span", "say-text");
+    const say = h("div", "say");
+    say.append(sayWho, sayText);
+    const who = h("div", "who", character.name);
+    labelLayer.append(tag, say, who);
+
+    const shop = {
+      name: character.name,
+      stroller: true,
+      group: fig.group,
+      sprite,
+      spriteY,
+      spriteSize: size,
+      badge,
+      texture,
+      halo,
+      haloMat,
+      light: null,
+      roofMat: new THREE.MeshBasicMaterial({ transparent: true }), // nothing to lift: never drawn
+      chimney: new THREE.Object3D(),
+      anchor: new THREE.Vector3(),
+      labelAt: new THREE.Vector3(),
+      focus: new THREE.Vector3(),
+      yaw,
+      home,
+      inside: new THREE.Vector3(),
+      door: new THREE.Vector3(),
+      front: new THREE.Vector3(),
+      guest: new THREE.Vector3(),
+      tag,
+      els: { name, role, price },
+      phase: rand() * TAU,
+      pulse: 0,
+      lit: false,
+      mood: null,
+      emoji: null,
+      fontSize: 0,
+      tall: 3.2,
+      wanderAt: performance.now() + 4000 + rand() * 9000,
+      person: {
+        fig,
+        pos: fig.group.position,
+        yaw,
+        face: yaw,
+        state: "home",
+        path: [],
+        visit: null,
+        guest: null,
+        until: 0,
+        away: Infinity,
+        pondering: false,
+        sayUntil: 0,
+        talkUntil: 0,
+        head: new THREE.Vector3(),
+        say: { el: say, who: sayWho, text: sayText, fontSize: 0, tall: 2.5 },
+        who: { el: who, fontSize: 0, tall: 1.3 },
+      },
+    };
+    syncStroller(shop);
+    hit.userData.shop = shop;
+    hitMeshes.push(hit);
+    return shop;
+  }
+
+  // A stroller's points follow them about: their sign, where a customer or a visitor stands.
+  function syncStroller(shop) {
+    const pos = shop.person.pos;
+    const out = shop.person.yaw;
+    shop.anchor.set(pos.x, shop.spriteY, pos.z);
+    shop.labelAt.set(pos.x, shop.spriteY + shop.spriteSize * 0.56, pos.z);
+    shop.focus.set(pos.x, 2.2, pos.z);
+    shop.inside.set(pos.x, 0, pos.z);
+    shop.door.set(pos.x, 0, pos.z);
+    shop.front.set(pos.x + Math.sin(out) * 1.3, 0, pos.z + Math.cos(out) * 1.3);
+    shop.guest.set(pos.x + Math.sin(out + 0.9) * 1.2, 0, pos.z + Math.cos(out + 0.9) * 1.2);
+  }
+
+  // Now and then a stroller who is not busy ambles to another spot on the square.
+  function stepWander(now) {
+    if (reducedMotion) return;
+    for (const shop of shopList) {
+      if (!shop.stroller || now < shop.wanderAt) continue;
+      const p = shop.person;
+      const expected = shopList.some((other) => other.person.visit && other.person.visit.host === shop);
+      shop.wanderAt = now + 7000 + Math.random() * 9000;
+      if (p.state !== "home" || p.path.length || p.guest || expected || shop === near || key(shop.name) === thinking) continue;
+      const a = Math.random() * TAU;
+      const r = WELL.r + 1.6 + Math.random() * Math.max(0.5, plaza - WELL.r - 3);
+      shop.home.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      shop.yaw = Math.atan2(-shop.home.x, -shop.home.z); // once there, they stand facing the well
+      p.path = [shop.home.clone()];
+    }
+  }
+
   // A plain house: nobody the player can talk to lives here, it is there to make a street.
   function buildHouse(rand, x, z, faceX, faceZ) {
     const pick = (list) => list[Math.floor(rand() * list.length)];
@@ -833,8 +977,11 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     boxes = [];
   }
 
-  function buildTown(cast) {
+  function buildTown(everyone) {
     clearTown();
+    // Keepers get a shop on the arc; townsfolk keep none and wander the square.
+    const cast = everyone.filter((c) => !c.townsfolk);
+    const folk = everyone.filter((c) => c.townsfolk);
     const n = cast.length;
     arc = Math.max(13, ((n - 1) * PITCH) / SPAN);
     const span = n > 1 ? Math.min(SPAN, ((n - 1) * PITCH) / arc) : 0;
@@ -896,6 +1043,12 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
         lamp(Math.sin(a) * (plaza + 0.7) * sx, -Math.cos(a) * (plaza + 0.7), a > 2);
       }
     }
+
+    folk.forEach((character, index) => {
+      const shop = buildStroller(character, index, folk.length);
+      shops.set(key(character.name), shop);
+      shopList.push(shop);
+    });
 
     collide(player.pos);
     renderer.shadowMap.needsUpdate = true;
@@ -1586,9 +1739,13 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
       shop.sprite.position.y = shop.spriteY + bob;
       shop.pulse = Math.max(0, shop.pulse - dt * 1.1);
       const beat = isThinking ? 0.5 + 0.5 * Math.sin(t * 7) : 0;
-      shop.sprite.scale.setScalar(SPRITE_SIZE * (1 + 0.07 * beat + 0.22 * shop.pulse));
-      shop.halo.scale.setScalar(1 + 0.08 * beat + 0.5 * shop.pulse);
+      shop.sprite.scale.setScalar((shop.spriteSize || SPRITE_SIZE) * (1 + 0.07 * beat + 0.22 * shop.pulse));
+      shop.halo.scale.setScalar((shop.stroller ? 0.7 : 1) * (1 + 0.08 * beat + 0.5 * shop.pulse));
       shop.haloMat.opacity = clamp(0.55 + 0.15 * Math.sin(t * 2 + shop.phase) + 0.3 * beat + 0.4 * shop.pulse + (shop.lit ? 0.2 : 0), 0, 1);
+      if (shop.stroller) {
+        syncStroller(shop);
+        continue; // no roof, no lamp
+      }
       if (shop.light) {
         const flicker = reducedMotion ? 0 : 0.8 * Math.sin(t * 9 + shop.phase * 3) + 0.5 * Math.sin(t * 23 + shop.phase);
         shop.light.intensity = 12 + flicker + 8 * shop.pulse;
@@ -1694,6 +1851,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
 
     stepPlayer(now, dt);
     stepVisits(now);
+    stepWander(now);
     stepPeople(now, dt);
     stepCamera(now, dt);
     // Idle, and not following the player: sway slowly either side of the front view, and drift back to it after a drag.
@@ -1722,7 +1880,8 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
   requestAnimationFrame(frame);
 
   return {
-    // cast: [{name, role, emoji, mood, priceText, priceTone}] straight from /api/state.
+    // cast: [{name, role, emoji, mood, townsfolk, priceText, priceTone}] straight from /api/state.
+    // Townsfolk get no shop: they wander the square.
     setCast(cast) {
       const list = Array.isArray(cast) ? cast : [];
       const sig = list.map((c) => key(c.name)).join("|");

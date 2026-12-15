@@ -558,6 +558,8 @@ async def _live_records() -> list[dict]:
                     "witness": match["witness"].strip(),
                     "text": match["event"].strip(),
                     "told": _names(match["told"]),
+                    # Who can recall it now. The text keeps naming someone who has since forgotten.
+                    "sets": _sets(row),
                 }
             )
     return sorted(records, key=lambda record: record["at"])
