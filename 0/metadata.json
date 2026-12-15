@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9XNQ3QSXJZ3P1WE51PHVBMK",
+  "session_id": "34620e59-3174-4820-bff3-68d1da59a41e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-15T20:18:50.09301Z",
+  "branch": "aldous",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "grudge/memory.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "f6c3838911aa",
+  "checkpoint_transcript_start": 166,
+  "transcript_lines_at_start": 166,
+  "compact_transcript_start": 22,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 12726,
+    "cache_read_tokens": 691123,
+    "output_tokens": 8547,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 130019,
+    "cache_read_tokens": 1752548,
+    "output_tokens": 24259,
+    "api_call_count": 16
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 7,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
