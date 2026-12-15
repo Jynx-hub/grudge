@@ -303,6 +303,46 @@
     );
   }
 
+  // ---------- wanted level ----------
+
+  // The stars in the top bar. The server counts them: one per townsperson whose own latest
+  // decision (a Cognee recall) holds a grudge. Nothing here adds to them.
+  let shownStars = 0;
+  function renderWanted() {
+    const box = $("wanted");
+    const w = S.wanted;
+    box.hidden = !w;
+    if (!w) return;
+    const stars = Math.max(0, Math.min(5, Number(w.stars) || 0));
+    const holders = Array.isArray(w.holders) ? w.holders : [];
+    box.replaceChildren(
+      ...Array.from({ length: 5 }, (_, i) => el("span", { class: i < stars ? "star star-on" : "star", text: "★" }))
+    );
+    box.title = holders.length ? `${holders.join(", ")} ${holders.length === 1 ? "remembers" : "remember"} what you did` : "Nobody in Hollowbrook holds anything against you";
+    box.setAttribute("aria-label", `Wanted level ${stars} of 5. ${box.title}.`);
+    if (stars > shownStars) {
+      // Word has reached someone new. Replay the pulse.
+      box.classList.remove("is-rising");
+      void box.offsetWidth;
+      box.classList.add("is-rising");
+    }
+    shownStars = stars;
+  }
+
+  // The town watch. Whoever the lore makes its guard comes for the player only when their own
+  // decision turned against them, says the line that decision returned, and if it refused the
+  // player, runs them out of town. Once per decision: a line already acted on is not replayed.
+  let watchHeard = null;
+  function callTheWatch() {
+    if (!town3d) return;
+    const guard = S.characters.find((c) => /\bguard\b/i.test(String(c.role || "")));
+    if (!guard || !guard.line) return;
+    const mood = String(guard.mood || "").toLowerCase();
+    if (mood !== "hostile" && mood !== "banned") return;
+    if (watchHeard === guard.line) return;
+    if (town3d.confront(guard.name, guard.line, guard.refuse === true)) watchHeard = guard.line;
+  }
+
   // ---------- response ----------
 
   function renderEmptyResponse() {
@@ -806,6 +846,7 @@
     S.characters = Array.isArray(data.characters) ? data.characters : [];
     S.events = Array.isArray(data.events) ? data.events : [];
     S.player = data.player && typeof data.player === "object" ? data.player : null;
+    S.wanted = data.wanted && typeof data.wanted === "object" ? data.wanted : null;
     if (!S.selected || !findCharacter(S.selected)) {
       S.selected = S.characters.length ? S.characters[0].name : null;
     }
@@ -817,12 +858,15 @@
     const eventsChanged = nextEventSig !== eventSig;
     eventSig = nextEventSig;
 
-    const nextStateSig = JSON.stringify(S.characters) + JSON.stringify(S.player) + nextEventSig + S.selected;
+    const nextStateSig =
+      JSON.stringify(S.characters) + JSON.stringify(S.player) + JSON.stringify(S.wanted) + nextEventSig + S.selected;
     if (nextStateSig !== stateSig) {
       stateSig = nextStateSig;
       renderTown();
       renderAction();
       renderLog();
+      renderWanted();
+      callTheWatch();
       if (S.turn && S.turn.status === "done") renderResponse();
       if (graphView) graphView.setData(S.graph, S.characters);
     }

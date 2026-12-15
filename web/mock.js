@@ -167,6 +167,12 @@
       return { ev: addEvent(kind, character, `The player said to ${character}: "${quote}".`) };
     }
 
+    // Same rule as server._wanted: one star per character holding a grudge, five at most.
+    function wantedView() {
+      const holders = CAST.map((c) => c.name).filter((name) => standing(name).mood !== "calm");
+      return { stars: Math.min(5, holders.length), holders };
+    }
+
     function lineFor(kind, character, outcome, source) {
       const { mood } = standing(character);
       if (kind === "potion") {
@@ -287,12 +293,15 @@
               emoji: c.emoji,
               price_multiplier: s.price_multiplier,
               mood: s.mood,
+              line: `${TAG} ${lineFor("buy", c.name, {})}`,
+              refuse: s.refuse,
               wares: c.wares,
               townsfolk: Boolean(c.townsfolk),
             };
           }),
           events: events.map((ev) => ({ id: ev.id, text: ev.text, status: statusOf(ev) })),
           player: playerView(),
+          wanted: wantedView(),
         };
       },
 

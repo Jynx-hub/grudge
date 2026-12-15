@@ -75,8 +75,9 @@ POST /api/act    {character, action}
 POST /api/buy    {character, item}
               -> {decision, sale: {item, base_price, price, sold, reason: "sold"|"short"|"refused"},
                   player: {coins, satchel: [{item, count}]}}
-GET  /api/state -> {characters: [{name, role, emoji, wares, townsfolk, price_multiplier, mood}],
-                    events: [{id, text, status}], player: {coins, satchel: [{item, count}]}}
+GET  /api/state -> {characters: [{name, role, emoji, wares, townsfolk, price_multiplier, mood, line, refuse}],
+                    events: [{id, text, status}], player: {coins, satchel: [{item, count}]},
+                    wanted: {stars, holders: [name]}}
 GET  /api/graph -> {nodes: [{id, label, type}], edges: [{source, target, label}],
                     highlight: [node ids]}
 POST /api/reset
@@ -87,6 +88,8 @@ POST /api/aldous {question}
 Notes for whoever implements the backend:
 
 - **The cast comes from `/api/state`.** The UI renders the characters it is given, in that order. Nothing about who exists or who is related is in the frontend.
+- **The wanted level is counted by the server.** `wanted.stars` (0–5) is one star per character in `holders`: those whose own latest decision, a runtime Cognee recall, is `wary`, `hostile` or `banned`. There is no crime counter, so the stars climb only as far as the gossip has spread, and they come back after a restart once the cast is asked again. `line` and `refuse` are that character's latest decision (`null` before anyone asks).
+- **The watch.** When the character whose lore `role` says "guard" is `hostile` or `banned`, they walk up to the player and say their `line`; if `refuse` is true the player is sent back to the south gate. Once per new line.
 - `mood` is one of `calm`, `wary`, `hostile`, `banned`. Event `status` is one of `pending`, `cognifying`, `stored`. Other values are shown as plain text.
 - `highlight` is the path the last reaction recalled, **in order**, ending at the character who reacted, for example `[<event id>, <Mara's node id>, <Bram's node id>]`. In the 2D graph every edge whose two ends are both in the list glows, and a spark walks the list in order. An event id in `highlight` also marks that entry as "recalled" in the memory log.
 - **The 3D gossip arcs come from the same `highlight`.** The characters in it, in order, are the hops: `[event, Mara, Bram]` draws one arc, Mara to Bram. A `highlight` that does not end at the character who just reacted is treated as stale and ignored. Without at least two characters in it there is no arc, only the spiral for "used its own memories" (when `memories_used` is not empty).
