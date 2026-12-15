@@ -44,5 +44,39 @@
       "provider_token": 0,
       "shell_stdin": 0
     }
-  }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_016oh3pCwsuApUPnnq6GTdGa",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "code-review"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5c02e3f17cf8",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 607,
+        "end": 608,
+        "entry_ids": [
+          "b5f41629-fc94-4caf-af4b-6d04a52f8f6a"
+        ],
+        "tool_use_id": "toolu_016oh3pCwsuApUPnnq6GTdGa"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_016oh3pCwsuApUPnnq6GTdGa"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: code-review",
+        "default_collapsed": true
+      }
+    }
+  ]
 }
