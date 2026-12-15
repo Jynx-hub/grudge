@@ -256,20 +256,32 @@ CHRONICLE = "chronicle"
 
 async def _load_chronicle() -> int:
     async with _write_lock:
-        entries = sorted(DATA.glob("checkpoint_*.md"))
+        entries = [
+            f"Source: {entry.name}\n\n{entry.read_text(encoding='utf-8')}"
+            for entry in sorted(DATA.glob("checkpoint_*.md"))
+        ]
+        # The chronicle holds the entries in data/ and no others. A store loaded
+        # before a checkpoint was superseded still has the old entry, and Aldous
+        # could cite either one. Forgetting that one record is not enough: a node
+        # it shares with a current entry outlives the forget. So the whole
+        # chronicle goes and is built again. The town is another dataset, with
+        # its own graph, and is not touched.
+        chronicle = await _dataset(CHRONICLE)
+        if chronicle is not None:
+            for row in await cognee.datasets.list_data(chronicle.id):
+                if await _stored_text(row) not in entries:
+                    await cognee.forget(dataset_id=chronicle.id)
+                    break
         for entry in entries:
-            await cognee.add(
-                f"Source: {entry.name}\n\n{entry.read_text(encoding='utf-8')}",
-                dataset_name=CHRONICLE,
-                node_set=[CHRONICLE],
-            )
+            await cognee.add(entry, dataset_name=CHRONICLE, node_set=[CHRONICLE])
         if entries:
             await cognee.cognify(datasets=[CHRONICLE])
         return len(entries)
 
 
 def load_chronicle() -> int:
-    """Load the checkpoint entries as a third source. Returns how many were loaded."""
+    """Make the chronicle hold the checkpoint entries in data/, replacing any
+    superseded ones. Returns how many entries it holds."""
     return run(_load_chronicle())
 
 
@@ -485,13 +497,18 @@ def recall_all(character: str, questions: list[str]) -> list[str]:
     return run(_recall_all(character, questions))
 
 
-async def _town():
-    """The town's dataset row, or None before the first load."""
+async def _dataset(name: str):
+    """A dataset's row, or None before its first load."""
     try:
         datasets = await cognee.datasets.list_datasets()
     except DatabaseNotCreatedError:  # a store nothing was ever loaded into
         return None
-    return next((dataset for dataset in datasets if dataset.name == DATASET), None)
+    return next((dataset for dataset in datasets if dataset.name == name), None)
+
+
+async def _town():
+    """The town's dataset row, or None before the first load."""
+    return await _dataset(DATASET)
 
 
 async def _is_loaded() -> bool:

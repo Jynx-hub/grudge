@@ -2,15 +2,16 @@
 
 Starts grudge/mcp_server.py on stdio, the way an MCP client such as Claude Code
 does, and talks to it with the MCP client SDK. It lists the tools, reads the
-town's graph, then asks one of the characters the graph names what they know.
+town's graph, asks one of the characters the graph names what they know, then
+asks Aldous how the town was built and checks the checkpoint he cites.
 The character's name comes out of town_graph, not out of this file.
 
 Run:  ../.venv/bin/python tests/test_mcp.py [--reuse]
 --reuse means the store already holds the town, so the ~65 s load is skipped.
 GRUDGE_STORE picks another loaded store (default .cognee_test).
 
-Metered: one scoped recall with --reuse, plus a town load without it. Under
-pytest it is skipped unless GRUDGE_LIVE_TESTS=1.
+Metered: one scoped recall and one chronicle recall with --reuse, plus a town
+load without it. Under pytest it is skipped unless GRUDGE_LIVE_TESTS=1.
 """
 
 import asyncio
@@ -28,6 +29,9 @@ from mcp.client.stdio import stdio_client
 
 TOOLS = {"recall_town", "remember_event", "ask_aldous", "town_graph"}
 STORE = Path(os.environ.get("GRUDGE_STORE") or STORE).resolve()
+CHECKPOINT_ID = "01M9XRD20RT84STP6ZDRRKS62H"  # the entry in data/checkpoint_*.md
+SUPERSEDED_ID = "01M9XM27TYCTW1GG7N7MKY78JA"  # the entry it replaced; no longer in data/
+ALDOUS_QUESTION = "How was this town built? Why does each villager only know what they saw?"
 
 LOAD = """
 import os
@@ -90,6 +94,13 @@ async def _check() -> None:
         assert reply["asked"] == who, f"the recall must be scoped to {who}: {reply['asked']}"
         assert len(reply["node_sets"]) == 2, f"lore plus {who}'s own node set: {reply['node_sets']}"
 
+        # Metered: Aldous answers from the chronicle and cites the checkpoint he read it in.
+        told = await _call(session, "ask_aldous", {"question": ALDOUS_QUESTION})
+        assert told["checkpoint_id"] == CHECKPOINT_ID, f"wrong checkpoint: {told['checkpoint_id']!r}"
+        assert CHECKPOINT_ID in told["answer"], "Aldous must cite the checkpoint ID in his answer"
+        assert SUPERSEDED_ID not in json.dumps(told), "Aldous must not cite the superseded checkpoint"
+        assert told["sources"], "Aldous must name his sources"
+
 
 def test_mcp(reuse: bool = False) -> None:
     if "PYTEST_CURRENT_TEST" in os.environ and os.environ.get("GRUDGE_LIVE_TESTS") != "1":
@@ -104,4 +115,7 @@ def test_mcp(reuse: bool = False) -> None:
 
 if __name__ == "__main__":
     test_mcp(reuse=reuse_flag())
-    print("\nPASS: an MCP client listed the tools, read the graph and recalled a character's memory.")
+    print(
+        "\nPASS: an MCP client listed the tools, read the graph, recalled a character's memory "
+        "and heard Aldous cite the current checkpoint."
+    )

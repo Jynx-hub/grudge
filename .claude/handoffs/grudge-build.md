@@ -160,3 +160,16 @@
 **Open / blocked:**
 - `remember_event` and `ask_aldous` have not been called live over MCP (both metered); only their error paths were checked.
 - Not merged, not pushed. The `judge.md` bonus box is left unchecked: the bonus names the Cognee MCP server, and this is our own server over Cognee.
+
+## Merge — `mcp` into `main`, and the chronicle replaces superseded entries (2026-12-15)
+**Done:** `mcp` (`7c5617d`) merged into `main` with a merge commit, no conflicts. `memory.load_chronicle()` now makes the `chronicle` dataset hold the `data/checkpoint_*.md` entries and no others: if the store holds an entry that `data/` no longer does, the whole chronicle dataset is forgotten and built again from the current entries. New `scripts/demo_cli.py chronicle` runs only that. The demo store `.cognee_store/` was rebuilt this way: its chronicle went from two entries (`01M9XM27…` and `01M9XRD2…`) to the current one.
+**Files touched:** `grudge/memory.py` (`_load_chronicle`, new `_dataset`), `scripts/demo_cli.py`, `tests/test_mcp.py`, `README.md`.
+**Verified by:** `../.venv/bin/python tests/test_mcp.py --reuse` on `.cognee_test` passes, with a new step where `ask_aldous` over MCP must cite `01M9XRD20RT84STP6ZDRRKS62H` and not the superseded ID. On the demo store: the chronicle has 1 row and its graph has 0 mentions of the old ID; the town dataset has the same 9 rows and the same 104 nodes / 449 edges as before; `ask_aldous` over MCP (default store, as `.mcp.json` starts it) and `POST /api/aldous` (port 8137, `GRUDGE_WARM=0`) both cite the current checkpoint. `remember_event` over MCP was called once on `.cognee_test` (15.8 s, Mara told Bram and Oswin), a new server process recalled it, then the record was forgotten again.
+**Decisions:**
+- Forget the whole chronicle, not the one stale record: a node a stale entry shares with a current one outlives a per-record forget. The town is a separate dataset with its own graph, so it is not touched.
+- The checkpoint ID is still nowhere in `grudge/*.py`, `server.py` or `scripts/`: Aldous reads it out of the chronicle recall. Only tests name it.
+**Gotchas:**
+- The MCP server has no store of its own: `.mcp.json` sets no `GRUDGE_STORE`, so it opens `.cognee_store/` in the repo root it is started from. Fixing the demo store fixed the MCP store.
+- `../grudge-mcp/.cognee_store` is a stale copy (two chronicle entries, raw-file paths pointing here, one of which is now gone). Do not demo from it.
+- The demo store's `hollowbrook` dataset holds `town_lore.md` twice (an earlier version without the "Town map symbols" section next to the current one). The old text is a strict subset of the new, so nothing contradicts; left alone.
+**Open / blocked:** Not pushed. `tests/test_aldous.py` and `tests/test_server.py` were not rerun after this change (billed).

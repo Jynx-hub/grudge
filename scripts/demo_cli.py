@@ -1,4 +1,4 @@
-"""Grudge demo CLI: load | insult <character> | react <character> | aldous "<question>" | reset.
+"""Grudge demo CLI: load | chronicle | insult <character> | react <character> | aldous "<question>" | reset.
 
 Run from the repo root with the shared venv:
     ../.venv/bin/python scripts/demo_cli.py load
@@ -16,6 +16,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("load", help="load town lore and past events into the graph")
+    commands.add_parser(
+        "chronicle", help="reload only the build chronicle, replacing superseded checkpoint entries"
+    )
     insult = commands.add_parser("insult", help="the player insults a character")
     insult.add_argument("character")
     react = commands.add_parser("react", help="ask how a character treats the player")
@@ -35,6 +38,9 @@ def main() -> int:
             events = memory.load_town()
             print(f"Loaded town lore and {events} past events into '{memory.DATASET}'.")
             print(f"Loaded the build chronicle into '{memory.CHRONICLE}'.")
+        elif args.command == "chronicle":
+            entries = memory.load_chronicle()
+            print(f"The chronicle '{memory.CHRONICLE}' now holds what data/ holds: {entries} checkpoint entries.")
         elif args.command == "insult":
             who = args.character
             future = grudge.remember(

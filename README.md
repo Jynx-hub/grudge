@@ -22,7 +22,7 @@ make characters   # the cast, read from data/town_lore.md
 | `POST /api/reset` | | the whole town forgets the player; lore and past events stay |
 | `POST /api/aldous` | `{question}` | `{answer, checkpoint_id, sources}`: Aldous explains how the town was built, from the Entire checkpoint in the chronicle |
 
-`question` is optional; left out or empty, Aldous is asked how the town was built and why each villager only knows what they saw. A store with no chronicle in it answers `503` with a JSON `detail` (load it with `make load`).
+`question` is optional; left out or empty, Aldous is asked how the town was built and why each villager only knows what they saw. A store with no chronicle in it answers `503` with a JSON `detail` (load it with `make load`). The chronicle holds the `data/checkpoint_*.md` entries and no others: after a checkpoint entry is replaced in `data/`, `../.venv/bin/python scripts/demo_cli.py chronicle` rebuilds only the chronicle (one metered cognify, with the server stopped) and leaves the town's memory alone.
 
 `action` is either a keyword (`insult`, `buy`, `apologize`, `favor`, `amnesia`, optionally followed by the player's words) or free text, which one small LLM call sorts into the same kinds. With `amnesia` the addressed character drinks; in free text, the character the player names drinks. An event's `status` goes `pending`, `cognifying`, `stored` (or `failed`).
 
