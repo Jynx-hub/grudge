@@ -3,7 +3,8 @@
 The first test builds the store (town load + the insult to Mara, ~90 s); the
 rest reuse it, in an order where each one still finds what it needs:
 improve softens Mara's grudge, forget wipes Bram's memory, and the server test
-starts by making the whole town forget the player.
+starts by making the whole town forget the player. The MCP test only reads,
+so it goes last.
 
 Run:  ../.venv/bin/python tests/run_all.py     (metered: every step calls the LLM)
 """
@@ -21,6 +22,7 @@ ORDER = [
     "test_improve",
     "test_forget",
     "test_server",
+    "test_mcp",
 ]
 
 

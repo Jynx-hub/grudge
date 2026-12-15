@@ -141,3 +141,22 @@
 - Aldous has no endpoint: add one that calls `grudge.ask_aldous` and turns `LookupError` into a clear response.
 - The demo store `.cognee_store/` still needs its load (`make load`, billed).
 - Not pushed.
+
+## Side branch — MCP server (2026-12-15, worktree `../grudge-mcp`, branch `mcp`)
+**Done:** `grudge/mcp_server.py`, an MCP server on stdio over Grudge's memory layer, with four tools: `recall_town(question, character?)`, `remember_event(text, witnesses)`, `ask_aldous(question)`, `town_graph()`. Registered for Claude Code in `.mcp.json`. `mcp==1.30.0` added to the shared venv and `requirements.txt` (it also brought `httpx-sse` and `sse-starlette`; cognee is still 1.6.13).
+**Files touched:** `grudge/mcp_server.py` (new), `.mcp.json` (new), `tests/test_mcp.py` (new), `tests/run_all.py` (one line), `requirements.txt`, `README.md`, `judge.md` (bonus row). `memory.py`, `sdk.py` and `historian.py` are untouched.
+**Verified by:** `GRUDGE_STORE=$PWD/.cognee_store ../.venv/bin/python tests/test_mcp.py --reuse` on a copy of the loaded demo store: the four tools are listed, `town_graph` returns 8 characters and their ties in 1.3 s, a scoped `recall_town` answers in 5.3 s. Free checks: the exact `.mcp.json` command works from the repo root; on an empty store all three read tools return a clear "not loaded" error; an unknown character and an empty witness list are refused before any LLM call.
+**Decisions:**
+- Grudge's own server, not the official `cognee-mcp`: that one exposes generic remember/recall/forget with no per-character node sets, gossip or Aldous, and pulls torch and database extras.
+- `mcp` was fast-forwarded to `main` (`ea40149`) before the work, so it runs on the merged memory layer (`memory.graph()`, throwaway recall sessions, `_seal`).
+- The server keeps the real stdout for the protocol and points fd 1 at stderr, so nothing Cognee prints can corrupt the stream. It uses `FastMCP._mcp_server` to pass that stream to `stdio_server`; `mcp` is pinned below 2 for that reason.
+- Tools are async and run the synchronous memory calls with `asyncio.to_thread`.
+- Character names are resolved against `memory._characters()` (the graph), so a name the graph does not hold costs nothing.
+- An unscoped `recall_town` calls `memory._recall(None, question)`: no node sets, whole town dataset.
+**Gotchas:**
+- Single-writer store: do not run the MCP server and `make run` on the same store at once.
+- `.mcp.json` uses `../.venv/bin/python` and `-m grudge.mcp_server`, so the client must start the server in the repo root. Elsewhere, use absolute paths and `PYTHONPATH`.
+- This worktree's `.cognee_store/` is a copy of `../grudge-merge/.cognee_store`. Its metadata still points raw files at the original store, so do not run forget or the amnesia potion against the copy.
+**Open / blocked:**
+- `remember_event` and `ask_aldous` have not been called live over MCP (both metered); only their error paths were checked.
+- Not merged, not pushed. The `judge.md` bonus box is left unchecked: the bonus names the Cognee MCP server, and this is our own server over Cognee.
