@@ -36,6 +36,7 @@ const RUN = 7.6;
 const STROLL = 3; // a villager on an errand
 const BODY = 0.36; // the player's radius when bumping into things
 const NEAR = 3.4; // close enough to a villager to talk
+const NEARBY = 11; // close enough to show up in the roster strip under the town
 const OPEN_ROOF = 5.6; // closer than this to a shop and its roof fades, to show who is inside
 const FOLLOW = { distance: 12.5, lift: 0.42 }; // where the camera rides behind the player
 const CHAT_MS = 5200;
@@ -122,8 +123,9 @@ function typing() {
   return Boolean(el) && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable);
 }
 
-// handlers: {onSelect(name), onApproach(name), onTalk(name), onWalk()}: a shop was clicked, the
-// player walked up to someone, the player asked to talk to them, the player set off walking.
+// handlers: {onSelect(name), onApproach(name), onTalk(name), onWalk(), onNearby(names)}: a shop was clicked, the
+// player walked up to someone, the player asked to talk to them, the player set off walking, the
+// set of villagers close to the player changed.
 // Throws if WebGL is unavailable; app.js falls back to the 2D roster.
 export function createTownScene(canvas, labelLayer, handlers = {}) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1094,6 +1096,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
   labelLayer.append(you);
 
   let near = null; // the shop whose keeper the player is standing with
+  let nearbySig = null; // who handlers.onNearby last heard about
   let chosen = null; // the one the player picked by name, who is not swapped for someone closer
 
   function setNear(shop) {
@@ -1299,6 +1302,21 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
     if (idle(a) && idle(b)) startVisit(a, b, tie.label);
   }
 
+  // Tells app.js who is within NEARBY of the player, closest first, whenever that changes.
+  // Someone already listed stays until a step past the edge, so a chip does not flicker in and out.
+  function reportNearby() {
+    if (!handlers.onNearby) return;
+    const listed = new Set(nearbySig ? nearbySig.split("|") : []);
+    const names = shopList
+      .filter((shop) => shop.person.away < NEARBY + (listed.has(key(shop.name)) ? 1.5 : 0))
+      .sort((a, b) => a.person.away - b.person.away)
+      .map((shop) => shop.name);
+    const sig = names.map(key).join("|");
+    if (sig === nearbySig) return;
+    nearbySig = sig;
+    handlers.onNearby(names);
+  }
+
   function stepPeople(now, dt) {
     const t = now / 1000;
     const me = player.pos;
@@ -1318,6 +1336,7 @@ export function createTownScene(canvas, labelLayer, handlers = {}) {
         caller = shop;
       }
     }
+    reportNearby();
     const picked = player.auto ? player.auto.shop : null;
     if (picked) {
       // On the way to someone the player picked: nobody passed on the way takes over.

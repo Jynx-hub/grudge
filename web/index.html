@@ -43,6 +43,7 @@
 
     <div class="topbar-actions">
       <span id="purse" class="purse" hidden></span>
+      <button id="btn-backpack" class="btn btn-quiet btn-toggle" type="button" popovertarget="backpack" hidden>🎒 Backpack <span id="backpack-count" class="backpack-count"></span></button>
       <span id="conn" class="conn conn-wait">connecting…</span>
       <button id="btn-aldous" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="aldous-panel">📜 Ask Aldous</button>
       <button id="btn-graph" class="btn btn-quiet btn-toggle" type="button" aria-pressed="false" aria-controls="graph-panel">Gossip graph</button>
@@ -104,7 +105,7 @@
         <div id="aldous-answer" class="aldous-answer" aria-live="polite"></div>
       </section>
 
-      <nav id="town" class="roster" aria-label="The townsfolk: pick who to face"></nav>
+      <nav id="town" class="roster" aria-label="Townsfolk close by: pick who to face"></nav>
     </div>
 
     <aside class="panel log" aria-labelledby="log-title">
@@ -112,6 +113,19 @@
       <ol id="log" class="log-list"></ol>
     </aside>
   </main>
+
+  <div id="backpack" class="backpack" popover aria-labelledby="backpack-title">
+    <h2 id="backpack-title">Backpack <span class="h2-note">what you bought in Hollowbrook</span></h2>
+    <ul id="backpack-list" class="backpack-list"></ul>
+  </div>
+
+  <dialog id="everyone" class="everyone" aria-labelledby="everyone-title">
+    <form method="dialog" class="everyone-head">
+      <h2 id="everyone-title">Everyone in Hollowbrook</h2>
+      <button class="btn btn-quiet" type="submit" aria-label="Close">✕</button>
+    </form>
+    <div id="everyone-list" class="everyone-list"></div>
+  </dialog>
 
   <script src="api.js"></script>
   <script src="graph.js"></script>

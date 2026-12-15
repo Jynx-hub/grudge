@@ -580,6 +580,56 @@ body:not(.has-3d) .stage-hint {
   opacity: 0.7;
 }
 
+.has-3d .roster .chip {
+  flex: 0 1 10.5rem;
+}
+
+.roster .chip-everyone {
+  flex: 0 0 auto;
+  justify-content: center;
+  margin-left: auto;
+  padding: 0.3rem 0.8rem;
+  color: var(--ink-dim);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.roster .town-empty {
+  padding: 0.5rem 0.8rem;
+  text-align: left;
+}
+
+.everyone {
+  width: min(40rem, calc(100vw - 2rem));
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, rgba(40, 29, 21, 0.98), rgba(34, 25, 18, 0.98) 38%);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+}
+
+.everyone::backdrop {
+  background: rgba(10, 7, 5, 0.55);
+}
+
+.everyone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+}
+
+.everyone-head h2 {
+  margin: 0;
+}
+
+.everyone-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.45rem;
+}
+
 .chip.is-thinking {
   animation: chip-pulse 1.1s ease-in-out infinite;
 }
@@ -1683,6 +1733,79 @@ body:not(.has-3d) .stage-hint {
 .shop-buy {
   padding: 0.2rem 0.75rem;
   font-size: 0.9rem;
+}
+
+.backpack-count:not(:empty) {
+  margin-left: 0.25rem;
+  padding: 0 0.4rem;
+  border-radius: 1rem;
+  background: var(--gold);
+  color: #201405;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-toggle.is-open {
+  border-color: var(--glow);
+  background: rgba(255, 210, 122, 0.16);
+  color: var(--ink);
+}
+
+.backpack {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 17rem;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, rgba(40, 29, 21, 0.98), rgba(34, 25, 18, 0.98) 38%);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.5);
+  color: var(--ink);
+}
+
+.backpack h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.backpack h2 .h2-note {
+  display: block;
+  margin-top: 0.1rem;
+}
+
+.backpack-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backpack-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.95rem;
+}
+
+.backpack-row:first-child {
+  border-top: 0;
+}
+
+.backpack-qty {
+  color: var(--gold);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.backpack-empty {
+  color: var(--ink-mute);
+  font-size: 0.88rem;
+  font-style: italic;
 }
 
 .satchel {
