@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <title>Grudge · Dev Console</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="dev.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🛠️</span>
+      <h1>Grudge <span class="brand-sub">Dev Console</span></h1>
+      <p class="brand-tag">Shared NPC memory for your game. Hollowbrook is the sample world.</p>
+    </div>
+
+    <div id="mock-banner" class="mock-banner" role="status" hidden>
+      <strong>MOCK</strong>
+      <span id="mock-reason">fake responses, not Cognee</span>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="conn" class="conn conn-wait">connecting…</span>
+      <a id="game-link" class="btn btn-quiet" href="./">Open the game →</a>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Dev Console sections">
+    <button class="tab" role="tab" type="button" id="tab-tune" data-tab="tune" aria-controls="view-tune" aria-selected="true">Tune <small>how NPCs behave</small></button>
+    <button class="tab" role="tab" type="button" id="tab-inspect" data-tab="inspect" aria-controls="view-inspect" aria-selected="false">Inspect <small>who knows what</small></button>
+    <button class="tab" role="tab" type="button" id="tab-connect" data-tab="connect" aria-controls="view-connect" aria-selected="false">Connect <small>wire it to your game</small></button>
+    <button class="tab" role="tab" type="button" id="tab-world" data-tab="world" aria-controls="view-world" aria-selected="false">Your world <small>bring your own lore</small></button>
+  </nav>
+
+  <p id="page-error" class="notice notice-error" role="alert" hidden></p>
+
+  <main>
+    <!-- ───────── Tune ───────── -->
+    <section id="view-tune" class="view view-tune" role="tabpanel" aria-labelledby="tab-tune">
+      <div class="col-knobs">
+        <section class="panel">
+          <h2>Difficulty <span id="difficulty-note" class="h2-note"></span></h2>
+          <p class="hint">One switch sets every knob below. Move any knob and it becomes Custom.</p>
+          <div id="presets" class="segmented" role="group" aria-label="Difficulty preset"></div>
+        </section>
+        <div id="knobs"></div>
+      </div>
+
+      <div class="col-result">
+        <section class="panel">
+          <h2>Projection <span class="tag">PROJECTION · arithmetic on your knobs, not a Cognee recall</span></h2>
+          <div class="scenario">
+            <label for="proj-target">The player insults</label>
+            <select id="proj-target"></select>
+            <label for="proj-count" class="visually-hidden">How many times</label>
+            <select id="proj-count">
+              <option value="1">once</option>
+              <option value="2">twice</option>
+              <option value="3">3 times</option>
+              <option value="4">4 times</option>
+              <option value="5">5 times</option>
+            </select>
+          </div>
+          <div class="projection">
+            <div class="graph-stage">
+              <canvas id="proj-graph" aria-label="Who the insult reaches, along the ties in the graph"></canvas>
+              <div id="proj-tip" class="graph-tip" hidden></div>
+            </div>
+            <ol id="proj-list" class="proj-list"></ol>
+          </div>
+          <p id="proj-note" class="hint"></p>
+        </section>
+
+        <section class="panel">
+          <h2>World rules <span id="rules-note" class="h2-note"></span></h2>
+          <p class="hint">Your knobs become plain-language customs. NPCs recall customs from the Cognee graph at decision time, so no reaction is scripted in code.</p>
+          <div class="rules">
+            <div class="rules-col">
+              <h3>The game is running on</h3>
+              <ul id="rules-current" class="rule-list"></ul>
+            </div>
+            <div class="rules-col rules-next">
+              <h3>Your tuning would publish</h3>
+              <ul id="rules-next" class="rule-list"></ul>
+            </div>
+          </div>
+          <div class="publish">
+            <button id="btn-publish" class="btn btn-primary" type="button" aria-expanded="false" aria-controls="publish-note">Publish to Cognee · dry run</button>
+            <span id="save-state" class="save-state" role="status"></span>
+          </div>
+          <p id="publish-note" class="notice" hidden></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- ───────── Inspect ───────── -->
+    <section id="view-inspect" class="view view-inspect" role="tabpanel" aria-labelledby="tab-inspect" hidden>
+      <section class="panel">
+        <h2>One shared graph, scoped per character</h2>
+        <p class="hint">Every NPC reads the same Cognee graph, but each one can only recall the town's lore plus what they witnessed or were told. Pick one to see their slice.</p>
+        <div id="inspect-cast" class="chips" role="group" aria-label="Character to inspect"></div>
+      </section>
+      <p id="inspect-status" class="notice" role="status" hidden></p>
+      <div id="inspect-body" class="inspect" hidden>
+        <section class="panel">
+          <h2 id="inspect-title"></h2>
+          <dl id="inspect-nodes" class="stats"></dl>
+        </section>
+        <div class="inspect-cols">
+          <section class="panel">
+            <h2>Witnessed <span id="count-witnessed" class="h2-note"></span></h2>
+            <ol id="list-witnessed" class="memory-list"></ol>
+          </section>
+          <section class="panel">
+            <h2>Was told <span id="count-heard" class="h2-note"></span></h2>
+            <ol id="list-heard" class="memory-list"></ol>
+          </section>
+          <section class="panel">
+            <h2>Does not know <span id="count-missed" class="h2-note"></span></h2>
+            <ol id="list-missed" class="memory-list memory-list-dim"></ol>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────── Connect ───────── -->
+    <section id="view-connect" class="view view-connect" role="tabpanel" aria-labelledby="tab-connect" hidden>
+      <section class="panel">
+        <h2>Three calls</h2>
+        <ol class="steps">
+          <li><strong>remember</strong><span>An NPC witnesses something. It returns at once and gossip spreads in the background.</span></li>
+          <li><strong>react</strong><span>Any NPC decides how to treat the player from a runtime graph recall: a price multiplier, a refusal, a line, and the memories behind it.</span></li>
+          <li><strong>apologize · favor · forget</strong><span>Soften a grudge with Cognee feedback, or make one NPC forget.</span></li>
+        </ol>
+        <p class="hint">You write the world as two text files. You write no reaction scripts.</p>
+      </section>
+      <section class="panel">
+        <div id="snippet-tabs" class="segmented" role="group" aria-label="Integration"></div>
+        <p id="snippet-note" class="hint"></p>
+        <div class="code">
+          <button id="btn-copy" class="btn btn-quiet code-copy" type="button">Copy</button>
+          <pre><code id="snippet"></code></pre>
+        </div>
+      </section>
+    </section>
+
+    <!-- ───────── Your world ───────── -->
+    <section id="view-world" class="view view-world" role="tabpanel" aria-labelledby="tab-world" hidden>
+      <section class="panel">
+        <h2>Your lore file</h2>
+        <p class="hint">A world is a markdown file: who lives there, how they are related, what they sell, and the customs for gossip. Paste yours, drop a file, or try the sample.</p>
+        <label class="visually-hidden" for="world-lore">Lore file contents</label>
+        <textarea id="world-lore" rows="16" spellcheck="false" placeholder="# My world&#10;&#10;## Characters&#10;&#10;- **Name** — the role. A line about them."></textarea>
+        <div class="world-actions">
+          <button id="btn-sample" class="btn" type="button">Load the Saltmarsh sample</button>
+          <label class="btn" for="world-file">Choose a file…</label>
+          <input id="world-file" class="visually-hidden" type="file" accept=".md,.txt,text/markdown,text/plain">
+          <button id="btn-preview" class="btn btn-primary" type="button">Preview this world</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>What Grudge reads <span id="world-title" class="h2-note"></span></h2>
+        <p id="world-status" class="notice" role="status">Nothing previewed yet.</p>
+        <ul id="world-checks" class="checks"></ul>
+        <div id="world-cast" class="cast-grid"></div>
+        <div id="world-load" class="publish" hidden>
+          <button class="btn btn-primary" type="button" disabled>Load into Cognee</button>
+          <span id="world-load-note" class="save-state"></span>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="graph.js"></script>
+  <script src="dev.js"></script>
+</body>
+</html>
