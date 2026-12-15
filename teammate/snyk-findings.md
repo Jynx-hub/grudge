@@ -31,7 +31,7 @@ These came in with the Dev Console and shop wares work (`grudge/purse.py`, `grud
   Do the same for `GRUDGE_TUNING`.
 - **Or ignore them in Snyk** with the reason: "Path comes only from the operator's environment, never from a request."
 
-## Still open since f019955: `scripts/serve_seed.py`
+## Fixed on snyk-report (f1c3cc9), open since f019955: `scripts/serve_seed.py`
 | Severity | Line | Issue |
 |---|---|---|
 | Low | 74 | Path Traversal: a command-line path flows into `shutil.copytree` |
@@ -48,7 +48,7 @@ for path in (source, target):
         sys.exit(f"serve: {path} is outside {root}; refusing")
 ```
 
-**Applied** on branch `snyk-report` (Dec 15, ~3:00 PM PT), as written above. Tested locally: a path outside the folder is refused with nothing created, and a seed inside it still works. **Rescan still to do:** Snyk Code is not enabled on the `jynx-hub` org, so run it from Sailaxman's login (`snyk code test`, expect 0).
+**Applied** on branch `snyk-report` (Dec 15, ~3:00 PM PT), as written above. Tested locally: a path outside the folder is refused with nothing created, and a seed inside it still works. **Rescan still to do:** Snyk Code is not enabled on the `jynx-hub` org, so run it from Sailaxman's login (`snyk code test`; expect 4, the `purse.py` and `tuning.py` findings, until those are fixed too).
 
 Then rescan. If Snyk still flags the lines, ignore them with this reason: "Local operator-run CLI; paths limited to the project folder."
 
