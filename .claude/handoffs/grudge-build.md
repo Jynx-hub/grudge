@@ -1,17 +1,17 @@
 # Handoff — Grudge build
 
-**Status:** Phase 1 of 6 complete · **Last updated:** 2026-12-15
-**Repo / branch:** `/Users/stevenortega/hackathons/agentic-ai-hackathon-2.0/grudge` · `memory-core` (not pushed, not merged to `main`)
-**Next up:** Phase 2 — FastAPI endpoints `/act`, `/talk`, `/state`, `/graph` on top of `grudge.remember` / `grudge.react`
+**Status:** Phase 5 of 6 complete (1 to 5 done and merged into `main`) · **Last updated:** 2026-12-15
+**Repo / branch:** `/Users/stevenortega/hackathons/agentic-ai-hackathon-2.0/grudge-merge` · `main` (the `core-next` merge is committed, not pushed)
+**Next up:** Phase 6 — Snyk scan + fixes. Before it: rerun `make test` on the merged code (billed, ask Steven) and load the demo store.
 
 ## Phases
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | Memory core: SDK, Decision, ontology, CLI, restart-persistence test | ✅ done |
-| 2 | FastAPI endpoints: /act, /talk, /state, /graph | 🔜 next |
-| 3 | Web UI with the gossip panel | pending |
-| 4 | improve / forget mechanics (apology, amnesia potion) | pending |
-| 5 | Aldous + Entire checkpoint memory | ✅ done on branch `aldous` (not merged) |
+| 2 | FastAPI endpoints: /api/act, /api/state, /api/graph, /api/reset (no /talk) | ✅ done |
+| 3 | Web UI with the gossip panel | ✅ done (`web/`, merged from `ui`; served by `server.py` at `/`) |
+| 4 | improve / forget mechanics (apology, favor, amnesia potion) | ✅ done |
+| 5 | Aldous + Entire checkpoint memory | ✅ done (merged from `aldous`; no server endpoint or UI hook yet) |
 | 6 | Snyk scan + fixes | pending |
 
 ## Side branch — Ontology grounding (2026-12-15, worktree `../grudge-ontology`, branch `ontology`)
@@ -55,12 +55,45 @@
 - Recall on a store that is not loaded, or whose build failed, raises `memory.MemoryNotReady`.
 - `decide()` fences the player's text in `<player_action>`; a fake "MEMORY:" typed by the player was ignored in a live check.
 - Under pytest the persistence test is skipped unless `GRUDGE_LIVE_TESTS=1`. Run as a script it always bills.
-**Open / blocked:**
+- Scoping is per entity: once a character knows any player event, edges between the shared "player" node and lore entities can become visible to them. Not seen in the demo path.
+**Open / blocked:** (as of Phase 1; see the latest entries below for the current state)
 - The demo store `.cognee_store/` has not been loaded yet (`scripts/demo_cli.py load`, billed, ~65 s).
 - Every load, remember and react is a metered OpenAI call: ask Steven before running. The 10 runs approved on 2026-12-15 are used up.
 - `tests/test_persistence.py` last passed before the code-review fixes. The fixed remember and react paths were checked live in a fresh process, but the test file itself has not been rerun since.
 - Not done from the review: `remember()` takes one witness, so someone named in the event text only learns of it through gossip.
 - `memory-core` still needs merging to `main`.
+
+## Phases 2 and 4 — API, amends, amnesia, isolation (2026-12-15)
+**Done:**
+- `grudge.apologize` / `grudge.favor`: the event is recorded like any other, and the recalled grudge gets negative session feedback that `cognee.improve()` turns into lower `feedback_weight` on its graph elements.
+- `grudge.drink_amnesia`: `cognee.forget()` on every runtime record in the drinker's node set; the other knowers get the record back under their own node sets.
+- `server.py`: the four `/api` endpoints, serving `web/` at `/` when the folder exists. `make run`.
+- Tests: isolation, Cognee-off, improve, forget, server (HTTP end to end). `make test` runs all six in order. Isolation, forget and reset are also checked on the graph itself with `memory.in_scope(character)`, no LLM.
+**Files touched:** `grudge/memory.py`, `grudge/sdk.py`, `grudge/town.py`, `grudge/__init__.py`, `server.py`, `tests/*`, `data/town_lore.md` (map symbols), `scripts/list_characters.py`, `Makefile`, `requirements.txt`, `README.md`
+**Verified by:** `../.venv/bin/python tests/run_all.py` from a fresh store (results in the session summary / commit messages).
+**Decisions:**
+- Every recall runs in its own throwaway Cognee session. With the session cache on (Cognee's default), a recall without a session id shares one default session per dataset and gets its earlier Q&A as "Previous conversation". That leaked one character's answers to another and brought a forgotten grudge back.
+- After every cognify, `memory._seal()` strips the description from any entity that differently scoped records mention. Cognee keeps one description per entity and overwrites it on each cognify, so the lore's "Mara" node told the whole town about the insult, and still did after a forget.
+- `AUTO_FEEDBACK=false` and `IMPROVE_STAGES_DISABLED=distill_sessions` are set in `memory.py` (one fewer LLM call per recall; no lessons written outside the characters' node sets).
+- Runtime records carry the marker node set `live_events`. Amnesia and reset only ever forget those; lore and past events stay.
+- A record is one stored item shared by its knowers, so amnesia = forget the item, then re-add it for the others and cognify. For a few seconds the others do not have it.
+- Amnesia forgets everything the drinker knows about the player, not "one grudge" picked out of several.
+- `/api/reset` makes the town forget the player (seconds). It does not wipe and reload the store (65 s).
+- `/api/state` prices are the latest decision per character. The server asks every character once at startup (`GRUDGE_WARM=0` skips it) and re-asks the witness and whoever was told when an event is stored. Before a character has been asked: 1.0 and mood `unknown`.
+- Free-text actions are sorted into insult / buy / apologize / favor / amnesia / other by one small LLM call. Only the exact forms `keyword` and `keyword: words` skip it.
+- Cast name, role and emoji come from `data/town_lore.md` (`grudge/town.py`); the emoji are a new "Town map symbols" section there.
+- `highlight` is the gossip path read from Cognee's stored records: whoever told the deciding character (if the decision cites them), then that character.
+**Gotchas:**
+- The lore file changed, so a store loaded before this phase lacks the symbols section. Reload it (`scripts/demo_cli.py reset` then `load`).
+- An apology takes about 45 s in the background (recall, record, cognify, improve); an insult about 20 s.
+- The UI's potion button sends "I buy the amnesia potion from Wenna and drink it." to Wenna. The player is the drinker there, so no character forgets anything. To make a character forget, send `{character: <who drinks>, action: "amnesia"}` or name the drinker in the text.
+- Deleting records resets the feedback weights on what is re-added.
+- Scoping is still per entity for edges: an edge between two nodes a character can see is visible to them, whoever wrote it. Someone who knows any one player event can see edges between the player and lore characters from other events.
+- `forget` needs the data rows: stores made before this phase have no `live_events` tag, so their runtime records are never forgotten.
+**Open / blocked:**
+- The demo store `.cognee_store/` has not been loaded yet (`make load`, billed, ~65 s). `make run` loads it on first start.
+- Every load, remember, react and server start is metered OpenAI: ask Steven before running.
+- `core-next` is not pushed or merged.
 
 ## Phase 5 — Aldous + Entire checkpoint memory (2026-12-15)
 **Done:** `grudge.ask_aldous(question) -> ChronicleAnswer {answer, checkpoint_id, sources}`. Entire checkpoint `01M9XM27TYCTW1GG7N7MKY78JA` (commit `9b65d12`) is a third Cognee source in its own dataset, `chronicle`. `memory.load_town()` now also calls `memory.load_chronicle()`. CLI: `scripts/demo_cli.py aldous "<question>"`.
@@ -82,3 +115,25 @@
 - Not wired to the server or the web UI (out of scope here): add an endpoint that calls `grudge.ask_aldous`.
 - `aldous` is not merged or pushed. `memory.py` will need a merge with the other branches (the change is one block after `load_town`).
 - The demo store `.cognee_store/` still needs its load, which now includes the chronicle.
+
+## Merge — `core-next` into `main` (2026-12-15)
+**Done:** `main` now holds the ontology, Aldous, the 3D UI and `core-next` (API server, amends, amnesia, isolation) together.
+**Files touched (beyond the conflict resolutions):** `grudge/memory.py`, `grudge/__init__.py`, `grudge/town.py`, `server.py`, `tests/harness.py`, `tests/test_persistence.py`, `tests/test_server.py`
+**Verified by:** `py_compile` on every Python file; `import grudge, server`; `town.cast()`, `server.state()` and `server._highlight()` exercised offline with stubbed records. **No metered test was run on the merged code.**
+**Decisions:**
+- `_cognify` passes the ontology as `ontology_file_path` and as `custom_prompt`, then calls `_seal()`.
+- `_recall` is `core-next`'s (throwaway session, `feedback_influence`) with `main`'s marker guard: results with `source == "system"` are dropped, and `MemoryNotReady` is raised when only markers come back. An empty result (the Cognee-off test) is still an empty list.
+- `_characters()` stays and now reads the graph through `memory._graph()`. Gossip targets are still filtered to entities the graph types as a Character.
+- `remember` and `amend` both start through `memory._in_background`: failure reporting (`memory.failures`, stderr) plus re-registering the exit hook.
+- `/api/graph` `highlight` is `[event ids, tellers, the character who reacted]`. Event ids are the ones `/api/state` lists; the server pairs its in-flight entries with Cognee's stored records by witness and text (`server._event_ids`).
+- `/api/state` characters carry `wares: [{item, base_price}]`, parsed from the "Shops and base prices" section of `data/town_lore.md` (`grudge/town.py`). Display data only, like the emoji.
+- The pytest spend guard (`GRUDGE_LIVE_TESTS=1`) moved into `tests/harness.py`, so it covers all six harness tests.
+**Gotchas:**
+- `tests/test_server.py` was updated for the new `highlight` and `wares` shape but has not been run.
+- The ontology prompt and `_seal()` have never run together on a live store. The prompt puts attributes (a grudge's `severity`) in node descriptions, and `_seal()` blanks the description of any entity that differently scoped records mention. Check `tests/test_ontology.py --reuse` and a softened-grudge run after the next full load.
+- A recall on a cold store now raises `MemoryNotReady`; the server turns it into a 502 for `/api/act`.
+**Open / blocked:**
+- Rerun `make test`, `tests/test_ontology.py` and `tests/test_aldous.py` on the merged code (all billed).
+- Aldous has no endpoint: add one that calls `grudge.ask_aldous` and turns `LookupError` into a clear response.
+- The demo store `.cognee_store/` still needs its load (`make load`, billed).
+- Not pushed.

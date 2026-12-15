@@ -49,9 +49,49 @@ MEMORY below was recalled from your own memory of the town. It is everything you
 - memories_used: each fact from MEMORY that drove the decision, closely paraphrased, naming the people involved."""
 
 
-def remember(witness: str, event: str) -> Future:
+def remember(witness: str, event: str, on_status: memory.Status | None = None) -> Future:
     """A character witnesses an event. Returns at once; gossip spreads in the background."""
-    return memory.remember(witness, event)
+    return memory.remember(witness, event, on_status)
+
+
+def apologize(character: str, text: str, on_status: memory.Status | None = None) -> Future:
+    """The player apologizes to a character. Returns at once, like remember()."""
+    return memory.amend(
+        character,
+        f"The player apologized to {character}, saying: {text}",
+        _what_happened(character),
+        on_status,
+    )
+
+
+def favor(character: str, text: str, on_status: memory.Status | None = None) -> Future:
+    """The player does a character a favor. Returns at once, like remember()."""
+    return memory.amend(
+        character,
+        f"The player did {character} a favor: {text}",
+        _what_happened(character),
+        on_status,
+    )
+
+
+def drink_amnesia(character: str, on_status: memory.Status | None = None) -> Future:
+    """A character drinks the amnesia potion and forgets what the player did.
+
+    Returns at once; resolves to the number of records forgotten. Only the
+    drinker forgets: whoever else witnessed or was told still remembers.
+    """
+    return memory.forget(character, on_status)
+
+
+def _what_happened(character: str) -> str:
+    """The recall question for what the player has done, as this character knows it."""
+    return (
+        f"{_PLAYER} What has the player done in Hollowbrook that {character} witnessed "
+        f"or was told about? If the records {character} knows hold no event done by the "
+        f"player, answer only: '{character} knows nothing about the player.' Otherwise, "
+        f"for each event say who was involved, how they felt, who told {character}, and "
+        f"how each of those people is related to {character}."
+    )
 
 
 def recall_for(character: str) -> str:
@@ -64,11 +104,7 @@ def recall_for(character: str) -> str:
     happened, customs = memory.recall_all(
         character,
         [
-            f"{_PLAYER} What has the player done in Hollowbrook that {character} witnessed "
-            f"or was told about? If the records {character} knows hold no event done by the "
-            f"player, answer only: '{character} knows nothing about the player.' Otherwise, "
-            f"for each event say who was involved, how they felt, who told {character}, and "
-            f"how each of those people is related to {character}.",
+            _what_happened(character),
             "According to Hollowbrook's customs, how does a character treat someone they "
             "hold a grudge against, and what can soften a grudge?",
         ],

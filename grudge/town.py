@@ -1,0 +1,52 @@
+"""The town's cast, read from data/town_lore.md. Plain text parsing, no Cognee.
+
+This is display data for a front end (who exists, their trade, their map
+symbol). What the characters know, and how they are tied to one another, is
+never read from here: that comes out of the graph at recall time.
+"""
+
+import re
+from pathlib import Path
+
+LORE = Path(__file__).resolve().parent.parent / "data" / "town_lore.md"
+
+# - **Mara** — the baker. Runs Mara's Oven ...
+_ENTRY = re.compile(r"^- \*\*(?P<name>[^*]+)\*\*\s*[—-]\s*(?P<role>[^.]+)\.")
+# - Mara: 🍞
+_SYMBOL = re.compile(r"^- (?P<name>[^:*]+):\s*(?P<emoji>\S+)\s*$")
+# - Mara's Oven (Mara): loaf of bread 2 coins, honey bun 1 coin, wedding cake 20 coins.
+_SHOP = re.compile(r"^- [^(:]+\((?P<name>[^)]+)\):\s*(?P<wares>.+)$")
+_WARE = re.compile(r"(?P<item>[^,]+?)\s+(?P<price>\d+(?:\.\d+)?)\s+coins?\b")
+
+
+def cast(path: Path = LORE) -> list[dict]:
+    """Every character in the lore file: [{name, role, emoji, wares}], in the file's order.
+
+    wares is the shop's price list as the lore gives it, [{item, base_price}];
+    empty for a character who sells nothing.
+    """
+    people: list[dict[str, str]] = []
+    symbols: dict[str, str] = {}
+    shops: dict[str, list[dict]] = {}
+    section = ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+        elif section == "Characters" and (match := _ENTRY.match(line)):
+            role = match["role"].strip().removeprefix("the ")
+            people.append({"name": match["name"].strip(), "role": role})
+        elif section == "Town map symbols" and (match := _SYMBOL.match(line)):
+            symbols[match["name"].strip()] = match["emoji"]
+        elif section == "Shops and base prices" and (match := _SHOP.match(line)):
+            shops[match["name"].strip()] = [
+                {"item": ware["item"].strip(), "base_price": float(ware["price"])}
+                for ware in _WARE.finditer(match["wares"])
+            ]
+    return [
+        {
+            **person,
+            "emoji": symbols.get(person["name"], ""),
+            "wares": shops.get(person["name"], []),
+        }
+        for person in people
+    ]
