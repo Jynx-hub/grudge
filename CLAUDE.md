@@ -47,7 +47,7 @@ Memory that feels bolted on is scored down. Rule 4 also needs `entire enable` ru
 ## Measured timings (smoke test, 11:31 AM)
 - Building the graph from both sources takes ~65 s, so pre-load before the demo.
 - remember a new event takes ~15 s (background it).
-- recall takes ~5 s (show a "thinking…" beat).
+- A reaction takes ~5 s, ~7 s for the first one after a restart (measured 2:45 PM; it was ~12 s). The recall is under 1 s: it stops at the graph context, and the decision call (~4 s) reads that. Show a "thinking…" beat.
 - Write new events explicitly ("The player insulted Mara's bread; Mara felt humiliated; Oswin saw it"), or recall hedges.
 
 ## Characters (see data/town_lore.md)

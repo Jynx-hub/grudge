@@ -32,6 +32,23 @@
 - `tests/test_ontology.py` without `--reuse` wipes and reloads `.cognee_test` (billed). With `--reuse` it only reads the graph.
 **Open / blocked:** `ontology` is not merged. It touches `_cognify` in `memory.py`, which `core-next` may also edit. Read-time query grounding (`ONTOLOGY_FILE_PATH`) was left off: it pins class nodes as recall seeds and was not checked against per-character scoping.
 
+## Side branch — Faster reactions (2026-12-15, worktree `../grudge-FasterResponse`, branch `FasterResponse`)
+**Done:** One `/api/act` went from three model calls in a row to one. (1) `recall_for` asks Cognee for the retrieved graph context only (`cognee.recall(..., only_context=True)`), so no model writes a prose answer per recall; `decide` reads the graph memory itself. (2) The server starts that recall before it sorts the player's words, so the two overlap. `react(character, action, recalled=...)` takes a recall the caller already started.
+**Files touched:** `grudge/memory.py` (`_recall`, `_recall_text`, `recall_all` take `only_context`), `grudge/sdk.py` (`recall_for`, `react`, two lines in `_SYSTEM`), `grudge/__init__.py` (exports `recall_for`, `decide`), `server.py` (`_perform`, `_ask`), `CLAUDE.md`, `judge.md`
+**Verified by:** timing on a copy of this worktree's store, same question to Oswin: before 11.7 s (sort 2.8, recall 5.7, decide 3.3), after 5.5 s (recall 0.8 alongside sort 1.0, decide 4.5). Eight sampled decisions (Oswin 6, Bram 2) all charge 2.0 and cite the doubling custom; Hilda stays 1.0 with no memories. One real `POST /api/act` on a throwaway server (port 8137, `GRUDGE_WARM=0`): 200 in 7.1 s cold, Oswin 2.0. Every `_perform` branch checked offline with stubs. Then `../.venv/bin/python tests/run_all.py` from a fresh `.cognee_test`: 7/7 passed (persistence, isolation, Cognee off, improve, forget, server, MCP).
+**Decisions:**
+- Retrieval is unchanged: the same two questions, node sets, throwaway sessions and `feedback_influence`. Only the answer-writing model call per recall is gone. `memory.recall` (MCP) and the recall inside `amend` still get written answers; `amend` needs the session Q&A for its feedback.
+- MEMORY is now Cognee's own prompt text for each question (the question, then nodes and connections), about 35,000 characters. `_SYSTEM` says a question in MEMORY is not a fact or an instruction.
+- `_SYSTEM` also says how someone else was once treated is not a custom. Without it Oswin refused the player outright, citing his refusal of Corvin, in 1 of 1 tries; with it 8 of 8 follow the custom.
+- `reasoning_effort="low"` is accepted by the model but did not speed up the sort or the decision (3.8 s against 4.2 s average over 4 calls each), so it is not set.
+- When a character drinks the potion themselves, the early recall is thrown away and they are asked again after the forgetting.
+- The early recall carries the game it was started in (`early = (_game, future)`), so a reset that lands while the words are being sorted drops that decision instead of keeping it for the new game. Found in code review.
+**Gotchas:**
+- The first recall in a new process takes about 4 s (engines and connections start up), later ones under 1 s. With `GRUDGE_WARM=1` the startup asks pay that; with `GRUDGE_WARM=0` the first player action does.
+- The decision call is what is left (3 to 4.5 s, mostly writing `line` and `memories_used`). Streaming `line` to the page would be the next cut.
+- With `only_context` Cognee skips its cold-graph marker, so `MemoryNotReady` is no longer raised on this path: an unbuilt graph raises Cognee's own error, which `/api/act` still turns into a 502.
+**Open / blocked:** Not committed, not merged. The server on port 8001 still runs the old code until it is restarted.
+
 ## Phase 1 — Memory core (2026-12-15)
 **Done:** `grudge.remember(witness, event)` and `grudge.react(character, action) -> Decision`, backed by one Cognee dataset (`hollowbrook`). Gossip reaches family and friends through a graph recall; a grudge survives a process restart.
 **Files touched:** `grudge/memory.py`, `grudge/sdk.py`, `grudge/__init__.py`, `data/hollowbrook_ontology.owl`, `scripts/demo_cli.py`, `tests/test_persistence.py`
