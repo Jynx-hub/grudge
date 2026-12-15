@@ -1,0 +1,5 @@
+if I update dev console does it update the live server in real time
+
+---
+
+can we build that into this

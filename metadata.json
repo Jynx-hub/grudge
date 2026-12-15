@@ -3,13 +3,23 @@
   "checkpoint_id": "01M9Y1SAGR5EQPFJ0CACJT3A7T",
   "strategy": "manual-commit",
   "branch": "main",
-  "checkpoints_count": 2,
+  "checkpoints_count": 4,
   "files_touched": [
+    "README.md",
     "grudge/dev_api.py",
     "grudge/historian.py",
+    "grudge/mcp_server.py",
     "grudge/memory.py",
     "grudge/sdk.py",
+    "grudge/tuning.py",
     "server.py",
+    "tests/test_dev_api.py",
+    "web/README.md",
+    "web/app.js",
+    "web/dev-mock.js",
+    "web/dev.css",
+    "web/dev.html",
+    "web/dev.js",
     "web/index.html"
   ],
   "sessions": [
@@ -19,14 +29,21 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 6,
-    "cache_creation_tokens": 5279,
-    "cache_read_tokens": 569608,
-    "output_tokens": 2294,
-    "api_call_count": 3
+    "input_tokens": 56,
+    "cache_creation_tokens": 118314,
+    "cache_read_tokens": 3290414,
+    "output_tokens": 21021,
+    "api_call_count": 28
   },
   "redaction": {
     "replacements": 13,
