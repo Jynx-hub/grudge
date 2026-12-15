@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <title>Grudge · Hollowbrook</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🏘️</span>
+      <h1>Grudge</h1>
+      <p class="brand-tag">Hollowbrook remembers what you did.</p>
+    </div>
+
+    <div id="mock-banner" class="mock-banner" role="status" hidden>
+      <strong>MOCK</strong>
+      <span id="mock-reason">fake responses from mock.js, not Cognee</span>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="conn" class="conn conn-wait">connecting…</span>
+      <button id="btn-refresh" class="btn btn-quiet" type="button">Refresh</button>
+      <button id="btn-reset" class="btn btn-quiet btn-danger" type="button">Reset town</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <div class="col col-left">
+      <section class="panel town" aria-labelledby="town-title">
+        <h2 id="town-title">The townsfolk <span class="h2-note">pick who to face</span></h2>
+        <div id="town" class="town-grid"></div>
+      </section>
+
+      <section class="panel action" aria-labelledby="action-title">
+        <h2 id="action-title">Your move <span id="action-target" class="h2-note"></span></h2>
+        <form id="action-form" class="action-form" autocomplete="off">
+          <label class="visually-hidden" for="action-text">What you say or do</label>
+          <textarea id="action-text" rows="3" maxlength="400"
+                    placeholder="Say or do something… e.g. “your bread is stale garbage”"></textarea>
+          <div class="action-row">
+            <span class="action-hint">Enter to send · Shift+Enter for a new line</span>
+            <button id="btn-send" class="btn btn-primary" type="submit">Say it</button>
+          </div>
+        </form>
+        <div id="quick" class="quick" aria-label="Quick actions"></div>
+      </section>
+    </div>
+
+    <div class="col col-center">
+      <section id="response" class="panel response" aria-live="polite" aria-label="Reaction"></section>
+
+      <section class="panel graph" aria-labelledby="graph-title">
+        <h2 id="graph-title">Gossip graph <span id="graph-note" class="h2-note"></span></h2>
+        <div class="graph-stage">
+          <canvas id="graph" aria-label="Graph of characters and remembered events"></canvas>
+          <div id="graph-tip" class="graph-tip" hidden></div>
+        </div>
+        <ul class="legend" aria-hidden="true">
+          <li><i class="lg lg-char"></i>character</li>
+          <li><i class="lg lg-event"></i>remembered event</li>
+          <li><i class="lg lg-path"></i>path the last reaction recalled</li>
+        </ul>
+      </section>
+    </div>
+
+    <aside class="panel log" aria-labelledby="log-title">
+      <h2 id="log-title">Memory log <span id="log-count" class="h2-note"></span></h2>
+      <ol id="log" class="log-list"></ol>
+    </aside>
+  </main>
+
+  <script src="api.js"></script>
+  <script src="graph.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
