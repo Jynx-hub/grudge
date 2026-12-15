@@ -3,7 +3,7 @@
   "checkpoint_id": "01M9Y1SAGR5EQPFJ0CACJT3A7T",
   "strategy": "manual-commit",
   "branch": "main",
-  "checkpoints_count": 4,
+  "checkpoints_count": 6,
   "files_touched": [
     "README.md",
     "grudge/dev_api.py",
@@ -36,14 +36,21 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": "/1/prompt.txt"
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 56,
-    "cache_creation_tokens": 118314,
-    "cache_read_tokens": 3290414,
-    "output_tokens": 21021,
-    "api_call_count": 28
+    "input_tokens": 114,
+    "cache_creation_tokens": 227647,
+    "cache_read_tokens": 6276185,
+    "output_tokens": 39395,
+    "api_call_count": 57
   },
   "redaction": {
     "replacements": 13,
