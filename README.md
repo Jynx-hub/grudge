@@ -10,10 +10,6 @@
 
 <p align="center"><b>Winner of Agentic AI Hackathon 2.0 – San Francisco (AWS Builder Loft, Dec 15, 2026).</b></p>
 
-**Live demo:** [gmc-medicaid-neck-enb.trycloudflare.com](https://gmc-medicaid-neck-enb.trycloudflare.com) (game) · [Dev Console](https://gmc-medicaid-neck-enb.trycloudflare.com/dev.html)
-
-<sub>The tunnel link is temporary (a Cloudflare quick tunnel) and may not resolve. If it doesn't load, run locally with `make run` and open http://localhost:8000 (Dev Console at http://localhost:8000/dev.html).</sub>
-
 <p align="center">
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-2B5788?style=flat-square">
   <img alt="Cognee 1.6.13" src="https://img.shields.io/badge/Cognee-1.6.13-8A5A1C?style=flat-square">
@@ -439,7 +435,7 @@ The numbers in this README are either measured in this build (the timings above,
 - **One world.** The dataset name is fixed (`hollowbrook`). The Dev Console previews a second lore file but cannot load it yet.
 - **Single-writer store.** One process per store: the server, the MCP server and a test cannot share one at the same time.
 - **A hard kill can lose an event.** An event is safe once the memory log says `stored`. A normal Ctrl+C waits for the write.
-- **No authentication.** The API is meant for `localhost`. The public demo link is a temporary tunnel.
+- **No authentication.** The API is meant for `localhost`.
 - **Dependency findings are ignored, not fixed,** until fixed versions exist that install next to Cognee. Each ignore expires on 2027-01-15.
 - **Snyk Code was last run after `cb69daa`.** Two later commits changed Python code (`941edf5`, `c3622e6`) and have not been rescanned.
 - **QA was done in mock mode.** [`teammate/qa.md`](teammate/qa.md) lists what was found; the real backend was not break-tested there.
