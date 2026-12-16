@@ -3,8 +3,8 @@
 Drives the demo through HTTP only: reset, ask Aldous how the town was built,
 insult Mara in free text, watch the event go pending -> cognifying -> stored,
 see the grudge reach Bram without anyone asking him, read the gossip path off
-/api/graph, give Bram the amnesia potion, then restart the server and find the
-town's memory still listed.
+/api/graph, apologize to Mara, give Bram the amnesia potion, then restart the
+server and find the town's memory still listed, with the note that improve ran.
 
 Run:  ../.venv/bin/python tests/test_server.py [--reuse]
 """
@@ -196,6 +196,10 @@ def test_server(reuse: bool = False) -> None:
         events = server.call("GET", "/api/state")["events"]
         print(f"after a restart the town still lists: {[e['text'][:60] for e in events]}")
         assert any(INSULT in e["text"] and e["status"] == "stored" for e in events), events
+        # The note that improve ran is on the record in Cognee, so it came back too.
+        noted = {e.get("improved") for e in events if APOLOGY in e["text"]}
+        assert noted == {"Mara"}, f"the apology lost its improve note in the restart: {events}"
+        assert not any(e.get("improved") for e in events if APOLOGY not in e["text"]), events
         assert server.call("POST", "/api/reset")["ok"]
     finally:
         server.stop()

@@ -13,7 +13,8 @@ Run:  make run     (or: ../.venv/bin/uvicorn server:app --port 8000)
 Everything a character decides comes from grudge.react, which is a runtime
 Cognee recall. The server keeps only what a page needs between requests: the
 latest decision per character and the progress of events on their way into
-the graph. Kill it and start it again and it reads both back out of Cognee.
+the graph. Kill it and start it again and it reads both back out of Cognee,
+along with which apologies and favors cognee.improve() ran for.
 """
 
 from __future__ import annotations
@@ -42,7 +43,8 @@ WEB = Path(__file__).resolve().parent / "web"
 WARM = os.environ.get("GRUDGE_WARM", "1") != "0"
 
 _lock = threading.Lock()
-_events: list[dict] = []  # {id, text, status}: pending -> cognifying -> stored (or failed)
+# {id, text, status, improved?}: pending -> cognifying -> stored (or failed)
+_events: list[dict] = []
 _recorded: dict[str, tuple[str, str]] = {}  # event id -> (witness, how the text handed to the SDK ends)
 _decisions: dict[str, grudge.Decision] = {}  # latest decision per character
 _latest: str | None = None  # who decided last; the graph highlight follows them
@@ -116,6 +118,7 @@ def _follow(entry: dict, start, who_knows=lambda result: [], improves: str | Non
     characters it reached are asked again, so their standing reflects it.
     improves names the character the call runs cognee.improve() for; the event
     lists them as "improved" once that has run, whether or not they held a grudge.
+    The SDK marks the stored record the same way, which is what _restore reads.
     """
 
     def on_status(status: str) -> None:
@@ -241,7 +244,13 @@ def _perform(name: str, action: str) -> tuple[grudge.Decision, str | None]:
         def start(on_status):
             def heard(status: str) -> None:
                 on_status(status)
-                forgotten.set()  # the drinker's records are gone; the others are relearning
+                # The drinker's records are gone, and with them the mark that improve
+                # ran on their memory (memory.forget drops it from the stored records).
+                with _lock:
+                    for event in _events:
+                        if event.get("improved") == drinker:
+                            del event["improved"]
+                forgotten.set()  # the others are relearning
 
             future = grudge.drink_amnesia(drinker, heard)
             future.add_done_callback(lambda _: forgotten.set())
@@ -291,7 +300,13 @@ def _restore() -> None:
             return
         entry["status"] = "stored"
     stored = [
-        {"id": record["id"], "text": record["text"], "status": "stored"}
+        {
+            "id": record["id"],
+            "text": record["text"],
+            "status": "stored",
+            # Who cognee.improve() ran for, read off the record Cognee holds.
+            **({"improved": record["improved"]} if record["improved"] else {}),
+        }
         for record in memory.live_records()
     ]
     with _lock:
