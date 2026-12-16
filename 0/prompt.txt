@@ -1,0 +1,14 @@
+Fix the open Entire Trail medium finding 01M9Y171EHMD0JYRPYZVZ6B5W0: the "Cognee improve ran on <name>'s memory of you" note (added in commit 0910e32) does not survive a server restart. Find where the improve note/state is held (grudge/memory.py, server.py, web/) and persist it durably so that after a fresh start (server restart, and also after a town reset if improve results are meant to survive it) the note still shows for the right character. Prefer deriving it from what is actually stored in Cognee (e.g. a node set / metadata written when improve runs) so memory stays load-bearing; if that is not feasible quickly, persist a small JSON file inside the repo data dir with safe paths (grudge/safe_paths), gitignored. Nothing hard-coded. Add an offline test that simulates improve -> restart -> note still present. Run existing offline tests (tests/test_dev_api.py, tests/test_safe_paths.py, others that are fast) and `snyk code test` (must stay at 0 issues). Reply on the Trail finding via the entire CLI if possible saying it is fixed with the commit hash. Commit with message "Persist improve note across restarts (Trail finding fix)". Do NOT push. No secrets in code or output. Finally run: touch ../.done-improvepersist
+
+---
+
+<task-notification>
+<task-id>a56ff153fe1c324ee</task-id>
+<tool-use-id>toolu_01AiWjWGqY8ZUbgAu5iVVgsq</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-stevenortega-hackathons-agentic-ai-hackathon-2-0-grudge-ImprovePersist/f81c2c2a-10c3-4af5-8a15-fff23c002c75/tasks/a56ff153fe1c324ee.output</output-file>
+<status>completed</status>
+<summary>Agent "/code-review low" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>(none)</result>
+<usage><subagent_tokens>54930</subagent_tokens><tool_uses>5</tool_uses><duration_ms>42812</duration_ms></usage>
+</task-notification>
