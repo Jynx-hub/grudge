@@ -4,6 +4,12 @@
 
 # Grudge
 
+<p align="center">
+  <img alt="🏆 Winner – Agentic AI Hackathon 2.0 SF" src="https://img.shields.io/badge/%F0%9F%8F%86%20Winner-Agentic%20AI%20Hackathon%202.0%20SF-C9A227?style=flat-square">
+</p>
+
+<p align="center"><b>Winner of Agentic AI Hackathon 2.0 – San Francisco (AWS Builder Loft, Dec 15, 2026).</b></p>
+
 **Live demo:** [gmc-medicaid-neck-enb.trycloudflare.com](https://gmc-medicaid-neck-enb.trycloudflare.com) (game) · [Dev Console](https://gmc-medicaid-neck-enb.trycloudflare.com/dev.html)
 
 <sub>The tunnel link is temporary (a Cloudflare quick tunnel) and may not resolve. If it doesn't load, run locally with `make run` and open http://localhost:8000 (Dev Console at http://localhost:8000/dev.html).</sub>
