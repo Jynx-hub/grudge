@@ -345,7 +345,8 @@ a:hover {
   min-width: 0;
 }
 
-/* The reaction card sizes to what it says; the town shows through below it. */
+/* The reaction card sizes to what it says, the move panel stays pinned to the bottom left,
+   and the town shows through between them. */
 .col-left {
   display: flex;
   flex-direction: column;
@@ -357,6 +358,7 @@ a:hover {
 
 .col-left .action {
   flex: none;
+  margin-top: auto;
 }
 
 .panel {
