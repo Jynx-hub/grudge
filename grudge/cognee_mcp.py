@@ -26,6 +26,12 @@ SERVER = Path(
 )
 
 
+class RecallFailed(RuntimeError):
+    """cognee-mcp's recall tool errored (e.g. the graph is locked by another process).
+    Not MemoryNotReady: that means "nothing loaded", and Aldous would answer from nothing
+    instead of falling back to the SDK."""
+
+
 def available() -> bool:
     return SERVER.is_file()
 
@@ -62,7 +68,7 @@ async def recall_context(
     text = "\n".join(part.text for part in result.content if getattr(part, "type", None) == "text")
     meta = (getattr(result.content[0], "meta", None) or {}).get("cognee/memory", {}) if result.content else {}
     if result.isError or text.startswith("Error:"):
-        raise memory.MemoryNotReady(text or "cognee-mcp recall failed")
+        raise RecallFailed(text or "cognee-mcp recall failed")
     if meta.get("count") == 0:
         return ""
     return text
