@@ -1,7 +1,7 @@
 // Grudge UI. Renders what the API returns: the cast, moods, prices, reactions,
 // remembered events and the gossip graph all come from the backend (or from
 // mock.js in mock mode). The only text authored here is what the PLAYER says
-// through the quick buttons. Aldous's answer, its checkpoint ID and its sources
+// through the quick actions. Aldous's answer, its checkpoint ID and its sources
 // come from /api/aldous the same way.
 //
 // The town itself is drawn in 3D by scene.js (Three.js), and the player walks around it.
@@ -265,70 +265,78 @@
   function renderAction() {
     const who = S.selected ? findCharacter(S.selected) : null;
     $("action-panel").hidden = !S.talking;
-    $("action-target").textContent = who ? `facing ${who.emoji || ""} ${who.name}` : "pick a townsperson first";
+    // The reaction card above already names who you face, so the chat box says it in its prompt.
+    $("action-text").placeholder = who
+      ? `Say or do something to ${who.name}… e.g. “your bread is stale garbage”`
+      : "pick a townsperson first";
     const blocked = S.busy || !who;
     $("action-text").disabled = S.busy || !S.characters.length;
     $("btn-send").disabled = blocked;
     $("btn-reset").disabled = S.busy; // a reset mid-turn would race the reply still on its way
     $("btn-send").textContent = S.busy ? "Waiting…" : "Say it";
 
+    // One dropdown of shortcuts: picking one says it at once, then the box goes back to its prompt.
     const quick = $("quick");
-    quick.replaceChildren();
+    quick.replaceChildren(el("option", { value: "", text: "Quick action…" }));
     for (const q of QUICK) {
       if (q.id === "buy" && who && who.townsfolk) continue; // they keep no shop
-      quick.append(
-        el(
-          "button",
-          {
-            type: "button",
-            class: `btn btn-quick quick-${q.id}`,
-            disabled: S.busy || (!who && !q.needs), // with `needs`, a press with nobody picked says so
-            title: who ? `${who.name}: “${q.say}”` : q.needs || "",
-            onclick: () => {
-              if (who) act(who.name, q.say);
-              else $("action-target").textContent = q.needs;
-            },
-          },
-          el("span", { class: "quick-icon", text: q.icon }),
-          el("span", { text: q.label })
-        )
-      );
+      quick.append(el("option", { value: q.id, disabled: !who && !q.needs, text: `${q.icon}  ${q.label}` }));
     }
+    quick.value = "";
+    quick.disabled = S.busy || !S.characters.length;
+    quick.title = who ? `Say something to ${who.name} in one pick` : "";
+    quick.onchange = () => {
+      const q = QUICK.find((x) => x.id === quick.value);
+      quick.value = "";
+      if (!q) return;
+      if (who) act(who.name, q.say);
+      else $("action-text").placeholder = q.needs; // with `needs`, a pick with nobody chosen says so
+    };
     renderShop(who);
     renderPurse();
   }
 
-  // The keeper's shelf. The price shown is the base price times their last decided
-  // multiplier, an estimate: the real one is decided by a fresh recall when you buy.
+  // The keeper's shelf, as a dropdown and a Buy button. The price shown is the base price times
+  // their last decided multiplier, an estimate: the real one is decided by a fresh recall when you buy.
   function renderShop(who) {
     const root = $("shop");
+    const before = root.querySelector("select");
+    const kept = before ? before.value : "";
     root.replaceChildren();
     const wares = who && Array.isArray(who.wares) ? who.wares.filter((w) => w && Number.isFinite(Number(w.base_price))) : [];
     root.hidden = !wares.length;
     if (!wares.length) return;
     const m = multiplierOf(who.price_multiplier);
-    root.append(el("p", { class: "shop-head" }, el("span", { class: "box-label", text: `${who.name}'s shelf` }), el("span", { class: "shop-note", text: "price is decided when you buy" })));
-    const list = el("ul", { class: "shop-list" });
-    for (const w of wares) {
-      const guess = Math.floor(Number(w.base_price) * m + 0.5);
-      list.append(
-        el(
-          "li",
-          { class: "shop-row" },
-          el("span", { class: "ware-name", text: String(w.item) }),
-          el("span", { class: `shop-price ${priceClass(m)}`, text: `~${guess}c` }),
-          el("button", {
-            type: "button",
-            class: "btn btn-quick shop-buy",
-            disabled: S.busy,
-            title: `Ask ${who.name} for one ${w.item}`,
-            text: "Buy",
-            onclick: () => buy(who.name, String(w.item)),
-          })
-        )
-      );
-    }
-    root.append(list);
+    const guessOf = (item) => {
+      const w = wares.find((x) => String(x.item) === item);
+      return Math.floor(Number(w.base_price) * m + 0.5);
+    };
+    const pick = el("select", {
+      class: "pick shop-pick",
+      "aria-label": `${who.name}'s shelf`,
+      title: "price is decided when you buy",
+    });
+    for (const w of wares) pick.append(el("option", { value: String(w.item), text: String(w.item) }));
+    if (wares.some((w) => String(w.item) === kept)) pick.value = kept;
+    const price = el("span", { class: `shop-price ${priceClass(m)}` });
+    const showPrice = () => (price.textContent = `~${guessOf(pick.value)}c`);
+    pick.onchange = showPrice;
+    showPrice();
+    root.append(
+      pick,
+      el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-quick shop-buy",
+          disabled: S.busy,
+          title: `Ask ${who.name} for the one you picked (price is decided when you buy)`,
+          onclick: () => buy(who.name, pick.value),
+        },
+        "Buy ",
+        price
+      )
+    );
   }
 
   // Coins in the top bar, and the satchel under the shelf.
@@ -1039,7 +1047,7 @@
   }
 
   // typed: the words came from the chat box, which gets the keyboard back for the next line.
-  // A quick button leaves the keyboard with walking.
+  // A quick action leaves the keyboard with walking.
   async function act(character, action, typed = false) {
     const text = String(action || "").trim();
     if (S.busy || !character || !text) return;

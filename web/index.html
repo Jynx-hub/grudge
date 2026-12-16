@@ -57,8 +57,7 @@
     <div class="col col-left">
       <section id="response" class="panel response" aria-live="polite" aria-label="Reaction"></section>
 
-      <section id="action-panel" class="panel action" aria-labelledby="action-title" hidden>
-        <h2 id="action-title">Your move <span id="action-target" class="h2-note"></span></h2>
+      <section id="action-panel" class="panel action" aria-label="Your move" hidden>
         <form id="action-form" class="action-form" autocomplete="off">
           <label class="visually-hidden" for="action-text">What you say or do</label>
           <textarea id="action-text" rows="2" maxlength="400"
@@ -68,8 +67,11 @@
             <button id="btn-send" class="btn btn-primary" type="submit">Say it</button>
           </div>
         </form>
-        <div id="quick" class="quick" aria-label="Quick actions"></div>
-        <div id="shop" class="shop" aria-label="Wares for sale" hidden></div>
+        <div class="moves">
+          <label class="visually-hidden" for="quick">Quick action</label>
+          <select id="quick" class="pick quick"></select>
+          <div id="shop" class="shop" hidden></div>
+        </div>
         <p id="satchel" class="satchel" aria-label="Your satchel"></p>
       </section>
     </div>
