@@ -19,7 +19,7 @@ from cognee import SearchType
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from grudge import memory
+from grudge import memory, safe_paths
 
 SERVER = Path(
     os.environ.get("GRUDGE_COGNEE_MCP") or memory.REPO.parent / ".venv-cogneemcp" / "bin" / "cognee-mcp"
@@ -32,8 +32,25 @@ class RecallFailed(RuntimeError):
     instead of falling back to the SDK."""
 
 
+def server_command() -> str:
+    """The cognee-mcp binary to run: SERVER resolved, and refused (ValueError) unless it
+    is an existing file inside the workspace (this checkout or a venv next to it).
+    GRUDGE_COGNEE_MCP comes from outside the code, and this path gets executed."""
+    resolved = os.path.realpath(SERVER)
+    root = os.path.realpath(safe_paths.WORKSPACE)
+    if os.path.commonpath([root, resolved]) != root or resolved == root:
+        raise ValueError(f"GRUDGE_COGNEE_MCP is {resolved}, which is outside {root}")
+    if not os.path.isfile(resolved):
+        raise ValueError(f"GRUDGE_COGNEE_MCP is {resolved}, which is not a file")
+    return resolved
+
+
 def available() -> bool:
-    return SERVER.is_file()
+    try:
+        server_command()
+    except ValueError:
+        return False
+    return True
 
 
 @asynccontextmanager
@@ -47,7 +64,7 @@ async def session():
         # carried from one question into the next.
         "COGNEE_MCP_RECALL_FRESH_SESSION": "true",
     }
-    params = StdioServerParameters(command=str(SERVER), args=["--transport", "stdio"], env=env)
+    params = StdioServerParameters(command=server_command(), args=["--transport", "stdio"], env=env)
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as client:
             await client.initialize()
