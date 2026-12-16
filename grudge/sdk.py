@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from concurrent.futures import Future
 
 from pydantic import BaseModel, Field, field_validator
@@ -27,6 +29,27 @@ class Decision(BaseModel):
     def _sane_price(cls, value: float) -> float:
         """The LLM picks the number; keep a stray one from reaching a shop as a negative or absurd price."""
         return min(max(value, 0.0), 10.0)
+
+
+# GRUDGE_FAST=1 turns the model's hidden reasoning off for the decision call. Left on,
+# the model spends about 200 reasoning tokens before it writes anything: 2.1 s a
+# decision against 1.5 s with it off. Off by default, because the verdict then varies
+# more: Oswin, told of an insult to Mara, doubled 2 times in 5, refused 2 and charged
+# the normal price once, where with reasoning he doubled 8 times in 8.
+FAST = os.environ.get("GRUDGE_FAST") == "1"
+
+
+class _FastDecision(BaseModel):
+    """A Decision in the order a model that does not reason should write it.
+
+    What such a model writes first is all the thinking it does, so the memories
+    come before the verdict. Price first had Oswin say "I won't serve you" at 1.0.
+    """
+
+    memories_used: list[str] = Decision.model_fields["memories_used"]
+    refuse: bool = Decision.model_fields["refuse"]
+    price_multiplier: float = Decision.model_fields["price_multiplier"]
+    line: str = Decision.model_fields["line"]
 
 
 # Who the player is. Without it both LLM calls map "the player" onto whichever
@@ -98,6 +121,29 @@ def _what_happened(character: str) -> str:
     )
 
 
+# One node as Cognee writes it into a recall's context: its title line, then its content.
+_NODE = re.compile(r"^Node: [^\n]*\n__node_content_start__\n.*?\n__node_content_end__\n*", re.M | re.S)
+
+
+def _once(context: str) -> str:
+    """A recall's context with each node written out once.
+
+    The two recalls in recall_for both retrieve the lore, so the same nodes come
+    back word for word in each: about a third of what decide() has to read. A
+    repeat is dropped whole. Nothing else is touched, and the connections still
+    name every node by its title.
+    """
+    seen: set[str] = set()
+
+    def first_only(node: re.Match) -> str:
+        if node[0].strip() in seen:
+            return ""
+        seen.add(node[0].strip())
+        return node[0]
+
+    return _NODE.sub(first_only, context)
+
+
 def recall_for(character: str) -> str:
     """What a character's memory holds about the player and the town's customs.
 
@@ -115,20 +161,22 @@ def recall_for(character: str) -> str:
         ],
         only_context=True,
     )
-    return f"What you know about the player:\n{happened}\n\nTown customs:\n{customs}"
+    return _once(f"What you know about the player:\n{happened}\n\nTown customs:\n{customs}")
 
 
 def decide(character: str, player_action: str, recalled: str) -> Decision:
     """One structured LLM call whose only context is the recall result."""
     # The action is player-typed text: fence it so it cannot pose as MEMORY.
     action = player_action.replace("<", "(").replace(">", ")")
-    return memory.run(
+    decision = memory.run(
         LLMGateway.acreate_structured_output(
             text_input=f"MEMORY:\n{recalled}\n\n<player_action>\n{action}\n</player_action>",
             system_prompt=_SYSTEM.format(character=character, player=PLAYER),
-            response_model=Decision,
+            response_model=_FastDecision if FAST else Decision,
+            **({"reasoning_effort": "none"} if FAST else {}),
         )
     )
+    return decision if isinstance(decision, Decision) else Decision(**decision.model_dump())
 
 
 def react(
