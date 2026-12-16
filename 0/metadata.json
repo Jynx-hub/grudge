@@ -1,0 +1,73 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01M9Y3T4BSF76BGSH61AT0PQAG",
+  "session_id": "0faefa45-1463-4c0a-879c-57bd20c1107d",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T00:25:07.629128Z",
+  "branch": "LeanerRecall",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "grudge/sdk.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "d2b36f08e188",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 183665,
+    "cache_read_tokens": 3746945,
+    "output_tokens": 31261,
+    "api_call_count": 27
+  },
+  "session_token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 183665,
+    "cache_read_tokens": 3746945,
+    "output_tokens": 31261,
+    "api_call_count": 27
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 7,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-monid-2026-12-16T00:12:58.248734Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "monid"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "576c46e67ad4",
+      "timestamp": "2026-12-16T00:12:58.248734Z",
+      "native": {
+        "command": "/monid"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/monid",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
