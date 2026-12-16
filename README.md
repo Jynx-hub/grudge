@@ -12,6 +12,8 @@ make test         # all five tests, in order, on the .cognee_test store (~5 min)
 make characters   # the cast, read from data/town_lore.md
 ```
 
+`../.venv/bin/python tests/test_improve_note.py` is not metered: it restarts the server on a scratch store with the network blocked, and checks that the note saying Cognee improve ran for an apology is read back from Cognee each time.
+
 `make run` serves the API below, and the `web/` folder at `/` once it exists. On a store with nothing in it, the server loads the town first (~65 s). On every start it asks each character once, so prices are back on screen right after a restart; `GRUDGE_WARM=0 make run` skips that. The store is single-writer: run one process against it at a time. `GRUDGE_STORE=/path` picks another store.
 
 | Endpoint | Body | Returns |

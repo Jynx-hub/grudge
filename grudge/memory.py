@@ -31,6 +31,9 @@ LIVE_SET = "live_events"  # marks records made at runtime; no recall is scoped t
 # Marks the gossip rules the Dev Console published. The record is also in LORE_SET,
 # so every character recalls it as a town custom; this set only finds it again.
 RULES_SET = "gossip_rules"
+# Starts the mark on an apology or favor that cognee.improve() has run for: "improved_<name>".
+# It is kept on the stored record and out of the graph, so it changes no recall.
+IMPROVED = "improved_"
 # How far Cognee's feedback weights (moved by improve) shift recall ranking, 0 to 1.
 FEEDBACK_INFLUENCE = 0.3
 STORE = Path(os.environ.get("GRUDGE_STORE") or REPO / ".cognee_store").resolve()
@@ -151,6 +154,11 @@ def _knows(name: str) -> str:
     """Node set holding what a character witnessed or was told."""
     first = name.strip().split()[0].lower()
     return "knows_" + re.sub(r"[^a-z0-9]", "", first)
+
+
+def _improved(name: str) -> str:
+    """The mark on a record saying cognee.improve() ran for it, on this character's memory."""
+    return IMPROVED + _knows(name).removeprefix("knows_")
 
 
 async def _cognify() -> None:
@@ -405,28 +413,33 @@ async def _gossip_targets(witness: str) -> list[str]:
 Status = Callable[[str], None]  # told "cognifying" once the record is in and the graph is building
 
 
-async def _record(witness: str, event_text: str, on_status: Status | None) -> list[str]:
-    """Gossip, add and cognify one event. The caller holds the write lock."""
+async def _record(
+    witness: str, event_text: str, on_status: Status | None
+) -> tuple[list[str], str, list[str]]:
+    """Gossip, add and cognify one event. The caller holds the write lock.
+
+    Returns who the witness told, and the record as Cognee stores it: its text
+    and its node sets.
+    """
     told = await _gossip_targets(witness)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     record = (
         f"[{stamp}] WITNESS: {witness} | EVENT: {event_text} "
         f"| TOLD: {', '.join(told) or 'none'}"
     )
-    await cognee.add(
-        f"Source: {EVENT_LOG.name} (live)\n\n{record}",
-        dataset_name=DATASET,
-        node_set=[LIVE_SET, *(_knows(name) for name in [witness, *told])],
-    )
+    document = f"Source: {EVENT_LOG.name} (live)\n\n{record}"
+    sets = [LIVE_SET, *(_knows(name) for name in [witness, *told])]
+    await cognee.add(document, dataset_name=DATASET, node_set=sets)
     if on_status:
         on_status("cognifying")
     await _cognify()
-    return told
+    return told, document, sets
 
 
 async def _remember(witness: str, event_text: str, on_status: Status | None) -> list[str]:
     async with _write_lock:
-        return await _record(witness, event_text, on_status)
+        told, _, _ = await _record(witness, event_text, on_status)
+        return told
 
 
 def _in_background(coro) -> Future:
@@ -449,6 +462,22 @@ def remember(witness: str, event_text: str, on_status: Status | None = None) -> 
     return _in_background(_remember(witness, event_text, on_status))
 
 
+async def _retag(document: str, sets: list[str]) -> None:
+    """Replace the node sets on a record Cognee already holds. The caller holds the write lock.
+
+    Cognee skips content it has already added. With that skip off, adding the
+    same text again patches its record: the node sets are replaced, and the
+    graph built from it is left as it is, so nothing is cognified again.
+    """
+    await cognee.add(
+        document,
+        dataset_name=DATASET,
+        node_set=sets,
+        incremental_loading=False,
+        data_cache=False,
+    )
+
+
 async def _amend(
     character: str, event_text: str, grudge_question: str, on_status: Status | None
 ) -> list[str]:
@@ -464,7 +493,7 @@ async def _amend(
                 await cognee.session.add_feedback(
                     session, entries[-1].qa_id, feedback_text=event_text, feedback_score=1
                 )
-            told = await _record(character, event_text, on_status)
+            told, document, sets = await _record(character, event_text, on_status)
             await cognee.improve(
                 DATASET,
                 session_ids=[session],
@@ -476,6 +505,10 @@ async def _amend(
             # forgotten again at once; the lowered weights are what stays.
             await _forget_session_documents()
             await _seal()
+            # Last, so the record says improve ran only when all of the above did.
+            # The mark is in Cognee with the record: it is read back after a restart
+            # (see _live_records) and goes when the record is forgotten.
+            await _retag(document, [*sets, _improved(character)])
             return told
         finally:
             await _drop_session(session)
@@ -489,7 +522,8 @@ def amend(
     Two things happen. The character witnesses the event like any other, so it is
     recalled next time. And the grudge the character recalls for grudge_question
     gets negative feedback, which cognee.improve() turns into lower feedback
-    weights on the grudge's graph elements. Returns at once, like remember().
+    weights on the grudge's graph elements. Once improve has run, the stored
+    record is marked with it. Returns at once, like remember().
     """
     return _in_background(_amend(character, event_text, grudge_question, on_status))
 
@@ -570,19 +604,24 @@ async def _live_records() -> list[dict]:
         return []
     records = []
     for row in await cognee.datasets.list_data(town.id):
-        if LIVE_SET not in _sets(row):
+        sets = _sets(row)
+        if LIVE_SET not in sets:
             continue
         match = _LIVE_LINE.search(await _stored_text(row))
         if match:
+            witness = match["witness"].strip()
             records.append(
                 {
                     "id": str(row.id),
                     "at": match["stamp"],
-                    "witness": match["witness"].strip(),
+                    "witness": witness,
                     "text": match["event"].strip(),
                     "told": _names(match["told"]),
                     # Who can recall it now. The text keeps naming someone who has since forgotten.
-                    "sets": _sets(row),
+                    "sets": sets,
+                    # Who cognee.improve() ran for when this was recorded: the witness of
+                    # an apology or favor (see _amend). None for any other record.
+                    "improved": witness if _improved(witness) in sets else None,
                 }
             )
     return sorted(records, key=lambda record: record["at"])
@@ -727,9 +766,11 @@ async def _forget(character: str | None, on_status: Status | None) -> int:
         ]
         # A record is one stored item shared by everyone who knows it, so the
         # others get it back under their own node sets once it is forgotten.
+        # The mark that improve ran on this character's memory goes with that memory.
+        dropped = (mine, _improved(character)) if character else ()
         relearn = []
         for row, sets in live:
-            others = [name for name in sets if name != mine]
+            others = [name for name in sets if name not in dropped]
             if mine and any(name.startswith("knows_") for name in others):
                 relearn.append((await _stored_text(row), others))
         for row in [*derived, *(row for row, _ in live)]:
@@ -737,9 +778,15 @@ async def _forget(character: str | None, on_status: Status | None) -> int:
         if on_status:
             on_status("cognifying")
         for text, others in relearn:
-            await cognee.add(text, dataset_name=DATASET, node_set=others)
+            audience = [name for name in others if not name.startswith(IMPROVED)]
+            await cognee.add(text, dataset_name=DATASET, node_set=audience)
         if relearn:
             await _cognify()
+        # An improve mark someone else still holds goes back on its record, after
+        # the graph is built: like the first time, it stays out of the graph.
+        for text, others in relearn:
+            if any(name.startswith(IMPROVED) for name in others):
+                await _retag(text, others)
         return len(live)
 
 
