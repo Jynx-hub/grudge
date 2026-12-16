@@ -47,6 +47,11 @@
 - The first recall in a new process takes about 4 s (engines and connections start up), later ones under 1 s. With `GRUDGE_WARM=1` the startup asks pay that; with `GRUDGE_WARM=0` the first player action does.
 - The decision call is what is left (3 to 4.5 s, mostly writing `line` and `memories_used`). Streaming `line` to the page would be the next cut.
 - With `only_context` Cognee skips its cold-graph marker, so `MemoryNotReady` is no longer raised on this path: an unbuilt graph raises Cognee's own error, which `/api/act` still turns into a 502.
+**Follow-up, 2026-12-15 4:20 PM (on `main`, not committed):**
+- `recall_for` now drops nodes that come back word for word in both recalls (`sdk._once`): 34,054 -> 23,475 characters for Bram, decision call 3.5 s -> 2.0 s (two calls each, same 2.0 and same cited insult).
+- Where the time goes: the model writes 165 to 263 hidden reasoning tokens before its first visible token (first token at 3.2 s of 3.5 s). `reasoning_effort="none"` gives 1.3 to 1.6 s; `"minimal"` is rejected by gpt-6-luna. Streaming would gain about 0.2 s, so it was not built.
+- `GRUDGE_FAST=1` turns that reasoning off (and has the model write `memories_used` before the verdict, via `_FastDecision`). Off by default: Oswin, told of the insult to Mara, doubled 2 of 5, refused 2 of 5 and charged 1.0 once; with price written first he said "I won't serve you" at 1.0. Bram (own insult) 2.0 in 3 of 3, Hilda 1.0 with no memories.
+- Not rerun after this change: `tests/run_all.py` (billed).
 **Open / blocked:** Not committed, not merged. The server on port 8001 still runs the old code until it is restarted.
 
 ## Phase 1 — Memory core (2026-12-15)
