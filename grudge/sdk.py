@@ -17,8 +17,10 @@ class Decision(BaseModel):
 
     price_multiplier: float = Field(description="1.0 is the normal price; above 1 charges more")
     refuse: bool = Field(description="True if the character will not deal with the player")
-    line: str = Field(description="What the character says to the player, in character")
-    memories_used: list[str] = Field(description="The recalled facts that drove the decision")
+    line: str = Field(description="What the character says to the player, in character: one or two short sentences")
+    memories_used: list[str] = Field(
+        description="The recalled facts that drove the decision: at most 3, each one short clause naming the people involved"
+    )
 
     @field_validator("price_multiplier")
     @classmethod
@@ -47,8 +49,8 @@ MEMORY below was recalled from your own memory of the town. It is everything you
 - PLAYER ACTION is what the player is doing in front of you right now, and you answer it in your line. If it wrongs you or makes amends to you, it counts like an event in MEMORY that you witnessed yourself.
 - If MEMORY says nothing about the player's past behaviour and PLAYER ACTION is an ordinary request, the player is a stranger to you: normal price, no refusal, and memories_used stays empty.
 - price_multiplier: 1.0 is your normal price.
-- line: one or two sentences you say to the player, in your own voice.
-- memories_used: each fact from MEMORY that drove the decision, closely paraphrased, naming the people involved."""
+- line: one or two short sentences you say to the player, in your own voice.
+- memories_used: at most 3 facts from MEMORY that drove the decision, the ones that mattered most. Each is one short clause (under 15 words) that names the people involved. Every word you write here is time the player waits."""
 
 
 def remember(witness: str, event: str, on_status: memory.Status | None = None) -> Future:
