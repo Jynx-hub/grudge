@@ -11,15 +11,18 @@ structured LLM call writes his answer from what they found and nothing else.
 from __future__ import annotations
 
 import asyncio
+import logging
 
 from pydantic import BaseModel, Field
 
-from grudge import memory
+from grudge import cognee_mcp, memory
 from grudge.sdk import PLAYER
 from cognee import SearchType
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from cognee.modules.data.exceptions import DatasetNotFoundError
+
+logger = logging.getLogger(__name__)
 
 _EMPTY = "Aldous's records are empty. Load them first: scripts/demo_cli.py load"
 
@@ -84,12 +87,31 @@ async def _optional(recall) -> str:
         return ""
 
 
-async def _ask(question: str) -> ChronicleAnswer:
-    about_player, about_question, chronicle = await asyncio.gather(
+async def _recall_through_mcp(question: str) -> tuple[str, str, str]:
+    """Aldous's three recalls through the official Cognee MCP server's recall tool.
+
+    They read whole datasets, never one villager's node set, which is what that
+    tool can do.
+    """
+    async with cognee_mcp.session() as client:
+        return await asyncio.gather(
+            _optional(cognee_mcp.recall_context(client, _PLAYER_QUESTION)),
+            _optional(cognee_mcp.recall_context(client, question)),
+            # Hybrid, not graph-only: the entry's own passages reach the answer, so an
+            # ID is quoted from the text instead of rebuilt from entity names.
+            _optional(
+                cognee_mcp.recall_context(
+                    client, question, dataset=memory.CHRONICLE, query_type=SearchType.HYBRID_COMPLETION
+                )
+            ),
+        )
+
+
+async def _recall_through_sdk(question: str) -> tuple[str, str, str]:
+    """The same three recalls through the Python SDK, when cognee-mcp is not installed or fails."""
+    return await asyncio.gather(
         _optional(memory.recall_context(_PLAYER_QUESTION)),
         _optional(memory.recall_context(question)),
-        # Hybrid, not graph-only: the entry's own passages reach the answer, so an
-        # ID is quoted from the text instead of rebuilt from entity names.
         _optional(
             memory.recall_context(
                 question,
@@ -99,6 +121,17 @@ async def _ask(question: str) -> ChronicleAnswer:
             )
         ),
     )
+
+
+async def _ask(question: str) -> ChronicleAnswer:
+    about_player = about_question = chronicle = None
+    if cognee_mcp.available():
+        try:
+            about_player, about_question, chronicle = await _recall_through_mcp(question)
+        except Exception:
+            logger.exception("Aldous: cognee-mcp recall failed, recalling through the SDK")
+    if about_player is None:
+        about_player, about_question, chronicle = await _recall_through_sdk(question)
     town = "\n\n".join(part for part in (about_player, about_question) if part)
     if not town and not chronicle:
         raise LookupError(_EMPTY)

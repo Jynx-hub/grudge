@@ -66,6 +66,8 @@ grudge.drink_amnesia("Bram")            # cognee.forget() on what Bram knows of 
 
 It is Grudge's own server, built with the official `mcp` Python SDK, rather than the official `cognee-mcp` package. `cognee-mcp` exposes generic `remember` / `recall` / `forget` tools that know nothing about per-character node sets, gossip or Aldous, so a client could read across every character's memory and write events no character can recall. This server goes through Grudge's memory layer instead: the same scoped Cognee calls the game makes. (`cognee-mcp` 0.5.13 would also pull torch, torchvision and Cognee's docs, neo4j and postgres extras into the venv.)
 
+**Aldous recalls through the official `cognee-mcp`.** Aldous is the one character whose memory is not scoped to what he witnessed: he reads the whole town dataset and the chronicle. The stock `recall` tool can do exactly that (`datasets`, `search_type`, `only_context`), so `grudge/cognee_mcp.py` starts `cognee-mcp` as a stdio subprocess on the same store and `grudge/historian.py` sends his three recalls through it. Villagers stay on the SDK because their recalls filter by node set, which the stock tool has no parameter for. Install it in its own venv so its extras stay out of the game's: `uv venv ../.venv-cogneemcp --python 3.12 && VIRTUAL_ENV=../.venv-cogneemcp uv pip install cognee-mcp==0.5.13` (or point `GRUDGE_COGNEE_MCP` at a `cognee-mcp` binary). Without it, or if it fails, Aldous recalls through the SDK as before.
+
 **Install.** `mcp` is pinned in `requirements.txt`:
 
 ```bash
