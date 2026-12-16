@@ -3,7 +3,7 @@
   "checkpoint_id": "01M9Y2GFHDG54G2AKFA3WSZSHC",
   "strategy": "manual-commit",
   "branch": "FasterDecision",
-  "checkpoints_count": 2,
+  "checkpoints_count": 6,
   "files_touched": [
     "grudge/sdk.py"
   ],
@@ -14,24 +14,31 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 42,
-    "cache_creation_tokens": 87395,
-    "cache_read_tokens": 1919435,
-    "output_tokens": 9859,
-    "api_call_count": 21
+    "input_tokens": 90,
+    "cache_creation_tokens": 192901,
+    "cache_read_tokens": 4301661,
+    "output_tokens": 26304,
+    "api_call_count": 45
   },
   "redaction": {
-    "replacements": 0,
+    "replacements": 5,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 0,
+      "entropy": 5,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
