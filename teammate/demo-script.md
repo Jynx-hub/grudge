@@ -40,14 +40,14 @@ The VO comes to about 310 words. If a rehearsal runs long, cut the Mara apology 
 
 | Item | Weight | Where it's shown |
 |---|---|---|
-| Depth of Cognee integration | 25% | 0:34 multi-hop recall after a restart · 0:58 all four operations · stars derived from recalls · Cognee-off shot |
-| Technical execution | 25% | One unbroken working run (0:34–1:14) · MCP, ontology, tests in the montage |
+| Depth of Cognee integration | 25% | 0:36 multi-hop recall after a restart · 0:58 all four operations · stars derived from recalls · Cognee-off shot |
+| Technical execution | 25% | One unbroken working run (0:36–1:14) · MCP, ontology, tests in the montage |
 | Real-world impact | 20% | 0:16: who (indie and solo devs), the bottleneck, market size and the writing cost (≈1 writer-year) · 0:36 and 1:50: measured in our own build (0 reaction scripts; +3 villagers from 13 lines of lore) |
 | Use of Entire | 15% | 1:14 checkpoint (tried / learned / changed) + Trail finding acted on + Aldous |
 | Demo & storytelling | 10% | Payoff-first cold open, before/after on one character, visible memory, end card |
 | Security | 5% | 1:38 Snyk Code 6 → 0, dependencies 0 open, app-security-score in Docker |
 | Mandatory 1: two sources | – | Say it at the judging table: `town_lore` + `witnessed_events`, shown in the graph panel |
-| Mandatory 2–5 | – | 0:34, 0:34, 1:14, 1:38 |
+| Mandatory 2–5 | – | 0:36, 0:36, 1:14, 1:38 |
 | Bonuses | 9 / 9 | Aldous ✓ · improve ✓ · MCP ✓ (Grudge's own server, see Q&A) · ontology ✓ · multi-agent ✓ · actions ◐ (in-game only) · Trails ✓ · visible memory ✓ · Snyk ✓ |
 
 ---
