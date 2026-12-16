@@ -3,7 +3,7 @@
   "checkpoint_id": "01M9Y37RM6VHK9BS01WE8PH6B1",
   "strategy": "manual-commit",
   "branch": "MovePanelBottomLeft",
-  "checkpoints_count": 3,
+  "checkpoints_count": 5,
   "files_touched": [
     "web/styles.css"
   ],
@@ -21,14 +21,21 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": "/1/prompt.txt"
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 38,
-    "cache_creation_tokens": 89344,
-    "cache_read_tokens": 1758729,
-    "output_tokens": 14734,
-    "api_call_count": 19
+    "input_tokens": 54,
+    "cache_creation_tokens": 97493,
+    "cache_read_tokens": 2726822,
+    "output_tokens": 17529,
+    "api_call_count": 27
   },
   "redaction": {
     "replacements": 6,
