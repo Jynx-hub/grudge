@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- Source of ../hero.png. Render with docs/readme/src/render.js (headless Chromium, 1600x600).
+     The backdrop is the game's own 3D town (web/scene.js), captured from the running app with
+     its panels hidden. Type and colours are the game's (web/styles.css). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grudge · banner</title>
+<style>
+  :root {
+    --bg: #130e0a;
+    --ink: #f3e6cc;
+    --ink-dim: #c9b28f;
+    --gold: #f0b048;
+    --glow: #ffd27a;
+    --line: #4a3622;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --display: Luminari, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    width: 1600px;
+    height: 600px;
+    overflow: hidden;
+    position: relative;
+    color: var(--ink);
+    font-family: var(--serif);
+    background: var(--bg) url("town-backdrop.jpg") no-repeat;
+    background-size: 1800px auto;
+    background-position: left 214px top -75px;
+  }
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, #130e0a 0%, #130e0a 37%, rgba(19, 14, 10, 0.86) 45%, rgba(19, 14, 10, 0.4) 55%, rgba(19, 14, 10, 0) 66%),
+      linear-gradient(0deg, rgba(19, 14, 10, 0.55) 0%, rgba(19, 14, 10, 0) 26%);
+  }
+  .copy {
+    position: absolute;
+    left: 84px;
+    top: 92px;
+    width: 700px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 400;
+    font-size: 148px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--glow);
+    text-shadow: 0 0 44px rgba(240, 160, 60, 0.45);
+  }
+  .tag {
+    margin: 14px 0 0 6px;
+    font-style: italic;
+    font-size: 38px;
+    color: var(--ink);
+  }
+  .what {
+    margin: 26px 0 0 6px;
+    font-size: 27px;
+    line-height: 1.4;
+    color: var(--ink-dim);
+    max-width: 640px;
+  }
+  .beats {
+    position: absolute;
+    left: 90px;
+    bottom: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 25px;
+  }
+  .beat {
+    padding: 11px 20px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: rgba(34, 25, 18, 0.92);
+    white-space: nowrap;
+  }
+  .beat.last {
+    border-color: var(--gold);
+    color: var(--glow);
+  }
+  .arrow {
+    width: 34px;
+    height: 16px;
+    flex: none;
+  }
+</style>
+</head>
+<body>
+  <div class="scrim"></div>
+  <div class="copy">
+    <h1>Grudge</h1>
+    <p class="tag">Hollowbrook remembers what you did.</p>
+    <p class="what">Characters that remember the player and gossip about it, from a Cognee knowledge graph.</p>
+  </div>
+  <div class="beats">
+    <span class="beat">Insult the baker</span>
+    <svg class="arrow" viewBox="0 0 34 16" aria-hidden="true"><path d="M1 8h29M24 2l7 6-7 6" fill="none" stroke="#c9b28f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="beat">restart the server</span>
+    <svg class="arrow" viewBox="0 0 34 16" aria-hidden="true"><path d="M1 8h29M24 2l7 6-7 6" fill="none" stroke="#c9b28f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="beat last">her cousin the blacksmith charges double</span>
+  </div>
+</body>
+</html>
